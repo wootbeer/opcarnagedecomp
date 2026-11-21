@@ -59,8 +59,11 @@ Gamepad:
 Android
 -------
 Work in progress. Open the `android` folder in Android Studio and press Run.  
-On first launch it asks for the folder with your game files and copies them into the app.  
-Gamepad and keyboard work. Touch controls aren't done yet.
+On first launch it asks for the folder with your game files and copies them into the app.
+
+Gamepad, keyboard and touch controls all work.  
+Touch controls show when you touch the screen and hide when you use a gamepad or keyboard.  
+The keyboard pops up for the password and high score name. Tap the screen to bring it back if you close it.
 
 Building
 --------

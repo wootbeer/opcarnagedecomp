@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Crosshair, inside the 66dp safe zone of a 108dp adaptive icon -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+	android:width="108dp"
+	android:height="108dp"
+	android:viewportWidth="108"
+	android:viewportHeight="108">
+	<path android:fillColor="#00000000" android:strokeColor="#FFF28C1B" android:strokeWidth="5"
+		android:pathData="M54,32a22,22 0 1 1 0,44a22,22 0 1 1 0,-44z" />
+	<path android:fillColor="#FFF28C1B"
+		android:pathData="M51.5,24h5v18h-5zM51.5,66h5v18h-5zM24,51.5h18v5h-18zM66,51.5h18v5h-18z" />
+	<path android:fillColor="#FFE0301E" android:pathData="M54,49l5,5l-5,5l-5,-5z" />
+</vector>

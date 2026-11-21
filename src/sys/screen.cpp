@@ -13,6 +13,12 @@ volatile int sys_videomode = 3;
 volatile char sys_textscreen[25][80];
 volatile unsigned char sys_textattr[25][80];
 volatile int sys_hold;
+volatile int sys_textinput;
+
+void sys_text_input(int on)
+{
+	sys_textinput = on;
+}
 
 // ---- vertical retrace: mode 13h runs at 70 Hz --------------------------
 

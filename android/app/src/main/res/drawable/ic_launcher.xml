@@ -1,12 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Placeholder icon: a crosshair on dark grey -->
+<!-- Icon for Android 5 to 7: the same crosshair on a rounded square -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
 	android:width="48dp"
 	android:height="48dp"
-	android:viewportWidth="48"
-	android:viewportHeight="48">
-	<path android:fillColor="#FF202020" android:pathData="M6,2h36a4,4 0 0 1 4,4v36a4,4 0 0 1 -4,4h-36a4,4 0 0 1 -4,-4v-36a4,4 0 0 1 4,-4z" />
-	<path android:fillColor="#00000000" android:strokeColor="#FFE0A000" android:strokeWidth="3"
-		android:pathData="M24,10a14,14 0 1 1 0,28a14,14 0 1 1 0,-28z" />
-	<path android:fillColor="#FFE0A000" android:pathData="M22.5,6h3v14h-3zM22.5,28h3v14h-3zM6,22.5h14v3h-14zM28,22.5h14v3h-14z" />
+	android:viewportWidth="108"
+	android:viewportHeight="108">
+	<path android:fillColor="#FF2B3320"
+		android:pathData="M18,6h72a12,12 0 0 1 12,12v72a12,12 0 0 1 -12,12h-72a12,12 0 0 1 -12,-12v-72a12,12 0 0 1 12,-12z" />
+	<path android:fillColor="#00000000" android:strokeColor="#FFF28C1B" android:strokeWidth="6"
+		android:pathData="M54,26a28,28 0 1 1 0,56a28,28 0 1 1 0,-56z" />
+	<path android:fillColor="#FFF28C1B"
+		android:pathData="M51,16h6v22h-6zM51,70h6v22h-6zM16,51h22v6h-22zM70,51h22v6h-22z" />
+	<path android:fillColor="#FFE0301E" android:pathData="M54,48l6,6l-6,6l-6,-6z" />
 </vector>

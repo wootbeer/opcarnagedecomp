@@ -1481,6 +1481,7 @@ void entername(char far *buffer, i16 bufferx, char whatfor)
 	keybstatus[28] = keybstatus[1] = 0;
 
 	loadfile("graphics\\line.res", linegraphic, 448);
+	sys_text_input(1);  // PORT: the shell can show a keyboard
 	do
 	{
 		letter = 0;
@@ -1523,6 +1524,7 @@ void entername(char far *buffer, i16 bufferx, char whatfor)
 		}
 		if (letter == 32 && xpos < 9) xpos++;
 	} while (letter != 13 && letter != 27);
+	sys_text_input(0);  // PORT
 	keybstatus[28] = keybstatus[1] = 0;
 	if (letter == 27) letterstring = WSTR("INCOGNITO @");
 	if (whatfor == 0)

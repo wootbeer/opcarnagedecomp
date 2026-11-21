@@ -5,15 +5,21 @@ import android.hardware.input.InputManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.InputType;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
+import android.view.inputmethod.BaseInputConnection;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputConnection;
+import android.view.inputmethod.InputMethodManager;
 
 /**
  * The game's screen. Drawing happens on a native render thread (android_main.cpp); this
- * view hands it the surface and passes on keys, the gamepad and pause/resume.
+ * view hands it the surface and passes on keys, touches, the gamepad and pause/resume, and
+ * shows the on-screen keyboard when the game asks for letters.
  */
 public class CarnageView extends SurfaceView implements SurfaceHolder.Callback,
 		InputManager.InputDeviceListener {
@@ -22,7 +28,11 @@ public class CarnageView extends SurfaceView implements SurfaceHolder.Callback,
 			PAD_START = 64, PAD_BACK = 128, PAD_UP = 256, PAD_DOWN = 512, PAD_LEFT = 1024,
 			PAD_RIGHT = 2048;
 
+	private final CarnageActivity activity;
+	private final Handler mainHandler = new Handler(Looper.getMainLooper());
 	private final InputManager inputManager;
+	private final InputMethodManager imm;
+	private boolean textInput;
 	private int padButtons, padHat;
 	private boolean padL2, padR2;
 	private float lx, ly, rx, ry, lt, rt;
@@ -30,18 +40,21 @@ public class CarnageView extends SurfaceView implements SurfaceHolder.Callback,
 
 	public CarnageView(CarnageActivity activity) {
 		super(activity);
+		this.activity = activity;
 		getHolder().addCallback(this);
 		setFocusable(true);
 		setFocusableInTouchMode(true);
 		if (Build.VERSION.SDK_INT >= 26) {
 			setDefaultFocusHighlightEnabled(false);
 		}
+		imm = (InputMethodManager) activity.getSystemService(Context.INPUT_METHOD_SERVICE);
 		inputManager = (InputManager) activity.getSystemService(Context.INPUT_SERVICE);
 		if (inputManager != null) {
-			inputManager.registerInputDeviceListener(this, new Handler(Looper.getMainLooper()));
+			inputManager.registerInputDeviceListener(this, mainHandler);
 		}
 		scanForGamepads();
-		nativeStart(activity, activity.getFilesDir().getAbsolutePath());
+		nativeStart(activity, this, activity.getFilesDir().getAbsolutePath(),
+				getResources().getDisplayMetrics().density);
 	}
 
 	public void pause() {
@@ -167,6 +180,144 @@ public class CarnageView extends SurfaceView implements SurfaceHolder.Callback,
 		return handleKey(keyCode, event, false) || super.onKeyUp(keyCode, event);
 	}
 
+	// ---- touch ----
+
+	@Override
+	public boolean onTouchEvent(MotionEvent event) {
+		int action = event.getActionMasked();
+		switch (action) {
+			case MotionEvent.ACTION_DOWN:
+			case MotionEvent.ACTION_POINTER_DOWN:
+			case MotionEvent.ACTION_UP:
+			case MotionEvent.ACTION_POINTER_UP: {
+				int i = event.getActionIndex();
+				nativeTouch(action, event.getPointerId(i), event.getX(i), event.getY(i));
+				break;
+			}
+			case MotionEvent.ACTION_MOVE:
+				for (int i = 0; i < event.getPointerCount(); i++) {
+					nativeTouch(action, event.getPointerId(i), event.getX(i), event.getY(i));
+				}
+				break;
+			case MotionEvent.ACTION_CANCEL:
+				nativeTouch(action, 0, 0, 0);
+				break;
+		}
+		// tap to bring the keyboard back if it was closed while typing
+		if (textInput && action == MotionEvent.ACTION_UP) {
+			showKeyboard();
+		}
+		return true;
+	}
+
+	// ---- on-screen keyboard ----
+
+	/** Called from the render thread when the game starts or stops asking for letters. */
+	@SuppressWarnings("unused")
+	public void setTextInput(final boolean on) {
+		mainHandler.post(new Runnable() {
+			@Override
+			public void run() {
+				textInput = on;
+				if (imm == null) {
+					return;
+				}
+				if (on) {
+					showKeyboard();
+				} else {
+					imm.hideSoftInputFromWindow(getWindowToken(), 0);
+					activity.setImmersive();
+				}
+			}
+		});
+	}
+
+	private void showKeyboard() {
+		requestFocus();
+		imm.restartInput(this);
+		imm.showSoftInput(this, InputMethodManager.SHOW_FORCED);
+	}
+
+	@Override
+	public boolean onCheckIsTextEditor() {
+		return textInput;
+	}
+
+	@Override
+	public InputConnection onCreateInputConnection(EditorInfo outAttrs) {
+		outAttrs.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+				| InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
+		outAttrs.imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI | EditorInfo.IME_FLAG_NO_FULLSCREEN
+				| EditorInfo.IME_ACTION_DONE;
+		return new BaseInputConnection(this, false) {
+			// letters still being composed by the keyboard, already sent to the game
+			private int composing;
+
+			private void type(CharSequence text) {
+				for (int i = 0; i < text.length(); i++) {
+					nativeType(text.charAt(i));
+				}
+			}
+
+			private void unsend() {
+				for (; composing > 0; composing--) {
+					nativeType(8);
+				}
+			}
+
+			@Override
+			public boolean commitText(CharSequence text, int newCursorPosition) {
+				unsend();
+				type(text);
+				return true;
+			}
+
+			@Override
+			public boolean setComposingText(CharSequence text, int newCursorPosition) {
+				unsend();
+				type(text);
+				composing = text.length();
+				return true;
+			}
+
+			@Override
+			public boolean finishComposingText() {
+				composing = 0;
+				return true;
+			}
+
+			@Override
+			public boolean deleteSurroundingText(int beforeLength, int afterLength) {
+				for (int i = 0; i < beforeLength; i++) {
+					nativeType(8);
+				}
+				return true;
+			}
+
+			@Override
+			public boolean sendKeyEvent(KeyEvent event) {
+				if (event.getAction() == KeyEvent.ACTION_DOWN) {
+					if (event.getKeyCode() == KeyEvent.KEYCODE_ENTER) {
+						nativeType('\n');
+					} else if (event.getKeyCode() == KeyEvent.KEYCODE_DEL) {
+						nativeType(8);
+					} else if (event.getUnicodeChar() != 0) {
+						nativeType(event.getUnicodeChar());
+					}
+				}
+				return true;
+			}
+
+			@Override
+			public boolean performEditorAction(int actionCode) {
+				nativeType('\n');
+				return true;
+			}
+		};
+	}
+
+	// ---- gamepad sticks ----
+
 	@Override
 	public boolean onGenericMotionEvent(MotionEvent event) {
 		if (fromGamepad(event.getSource()) && event.getAction() == MotionEvent.ACTION_MOVE) {
@@ -192,7 +343,12 @@ public class CarnageView extends SurfaceView implements SurfaceHolder.Callback,
 		return super.onGenericMotionEvent(event);
 	}
 
-	private static native void nativeStart(CarnageActivity activity, String dataDir);
+	private static native void nativeStart(CarnageActivity activity, CarnageView view, String dataDir,
+										   float density);
+
+	private static native void nativeTouch(int action, int pointer, float x, float y);
+
+	private static native void nativeType(int ch);
 
 	private static native void nativeSurface(Object surface);
 

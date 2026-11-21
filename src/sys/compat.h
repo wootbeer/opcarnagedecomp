@@ -54,4 +54,8 @@ void *sys_calloc(size_t count, size_t size);
 // original (the game writes digits into some of its strings).
 #define WSTR(s) ([]() -> char * { static char wstr_[] = s; return wstr_; }())
 
+// Set while the game wants letters typed (password, high-score name), so the
+// shell can show an on-screen keyboard.
+void sys_text_input(int on);
+
 #endif

@@ -29,7 +29,8 @@ set(SYS_SOURCES
 
 add_library(opcarnage SHARED ${GAME_SOURCES} ${SYS_SOURCES}
 	android_main.cpp
-	plat_android.cpp)
+	plat_android.cpp
+	touch.cpp)
 target_include_directories(opcarnage PRIVATE ${ROOT}/src/sys ${ROOT}/src/game ${CMAKE_CURRENT_SOURCE_DIR})
 
 # signed chars and wrapping ints, as on the original compiler (char is

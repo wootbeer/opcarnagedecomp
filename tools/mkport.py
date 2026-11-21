@@ -69,7 +69,7 @@ for name in MODULES:
         s = patch(s, 'unsigned char far *snd;', 'char far *snd;  // PORT: the game assigns char pointers', name)
         s = s.replace(' far pascal ', ' ')  # PORT: plain C calls (windows.h defines pascal)
     if name == 'XTERM1.CPP':
-        s = patch(s, 'int main(int argc, char *argv[])', 'int carnage_main(int argc, char *argv[])  // PORT: called from the SDL2 shell', name)
+        s = patch(s, 'int main(int argc, char *argv[])', 'int carnage_main(int argc, char *argv[])  // PORT: called from the shell', name)
         s = patch(s, '''	asm push ds
 	asm push si
 	asm mov ax,screen2seg
@@ -113,6 +113,11 @@ clearhud:
         for seg in ('screen2seg', 'screen1seg'):
             s = patch(s, '\tasm push ds\n\tasm push si\n\n\tasm mov ah, 0x3F\n\tasm mov bx, handle\n\tasm mov cx, 0xFA00\n\tasm mov ds, screen2seg\n\tasm mov dx, 0\n\tasm mov si, dx\n\n\tasm int 0x21\n\n\tasm pop si\n\tasm pop ds\n\n'.replace('screen2seg', seg),
                       '\t// PORT: was a DOS read (INT 21h) of 64000 bytes straight into the page\n\treadfile((char *)MK_FP(%s, 0), 0xFA00, handle);\n\n' % seg, name)
+        # tell the shell when letters are wanted, so Android can show its keyboard
+        s = patch(s, '\tloadfile("graphics\\\\line.res", linegraphic, 448);\n',
+                  '\tloadfile("graphics\\\\line.res", linegraphic, 448);\n\tsys_text_input(1);  // PORT: the shell can show a keyboard\n', name)
+        s = patch(s, '\t} while (letter != 13 && letter != 27);\n\tkeybstatus[28] = keybstatus[1] = 0;\n',
+                  '\t} while (letter != 13 && letter != 27);\n\tsys_text_input(0);  // PORT\n\tkeybstatus[28] = keybstatus[1] = 0;\n', name)
     if name == 'SOUND.CPP':
         # Borland evaluated arguments right to left, so the ++ in the high-word
         # argument happened before the low word was read. Spell that out.

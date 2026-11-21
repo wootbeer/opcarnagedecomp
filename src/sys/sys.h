@@ -42,6 +42,9 @@ void sys_wait_retrace(void);
 void sys_draw_graphics(uint32_t *out, int pitch, int order);
 void sys_draw_text(uint32_t *out, int pitch, int order);
 
+// 1 while the game wants letters typed (see sys_text_input in compat.h)
+extern volatile int sys_textinput;
+
 // Set while the app is in the background: the game, timer and sound stop
 extern volatile int sys_hold;
 

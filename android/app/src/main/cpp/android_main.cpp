@@ -8,6 +8,7 @@
 #include "sys.h"
 #include "plat.h"
 #include "plat_android.h"
+#include "touch.h"
 #include <jni.h>
 #include <android/keycodes.h>
 #include <android/log.h>
@@ -17,11 +18,13 @@
 #include <pthread.h>
 #include <unistd.h>
 #include <stdio.h>
+#include <math.h>
 
 int carnage_main(int argc, char *argv[]);
 
 static JavaVM *jvm;
-static jobject activity;
+static jobject activity, view;
+static float density = 1;
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static int started;
 
@@ -35,6 +38,9 @@ static int nkeys;
 
 static sys_pad padstate;
 static int pad_connected;
+
+static int typequeue[64];   // characters from the on-screen keyboard
+static int ntyped;
 
 // ---- keyboard: Android key codes to PC set 1 (E0-prefixed keys + 0x100) ----
 
@@ -217,6 +223,7 @@ static int gl_setup(ANativeWindow *win)
 	u_prescale = glGetUniformLocation(program, "u_prescale");
 	tex_graphics = make_texture(320, 200);
 	tex_text = make_texture(640, 400);
+	touch_gl_setup();
 	return 1;
 
 fail:
@@ -232,6 +239,7 @@ static void draw(void)
 	eglQuerySurface(display, surface, EGL_WIDTH, &w);
 	eglQuerySurface(display, surface, EGL_HEIGHT, &h);
 
+	glUseProgram(program);
 	glViewport(0, 0, w, h);
 	glClearColor(0, 0, 0, 1);
 	glClear(GL_COLOR_BUFFER_BIT);
@@ -266,22 +274,74 @@ static void draw(void)
 	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 }
 
+// ---- the on-screen keyboard ---------------------------------------------------
+//
+// It sends whole characters at once, but the game looks at held keys once a
+// frame, so each one is held down for a moment like a real key press.
+
+static int char_scancode(int c)
+{
+	if (c >= 'a' && c <= 'z') c -= 32;
+	if (c >= 'A' && c <= 'Z') return pc_scancode(AKEYCODE_A + c - 'A');
+	if (c >= '1' && c <= '9') return 0x02 + c - '1';
+	switch (c)
+	{
+	case '0': return 0x0B;
+	case ' ': return 0x39;
+	case '\n': return 0x1C;
+	case 8: return 0x0E;
+	case 27: return 0x01;
+	default: return 0;
+	}
+}
+
+static void typing_update(int *queue, int *n)
+{
+	static int held;
+	static uint64_t release_at, next_at;
+	uint64_t now = plat_ticks_us();
+	if (held && now >= release_at)
+	{
+		sys_send_key(held, 0);
+		held = 0;
+		next_at = now + 40000;
+	}
+	while (!held && now >= next_at && *n > 0)
+	{
+		int code = char_scancode(queue[0]);
+		memmove(queue, queue + 1, sizeof queue[0] * --*n);
+		if (!code) continue;
+		sys_send_key(code, 1);
+		held = code;
+		release_at = now + 70000;
+	}
+}
+
+// Ask the Java side to show or hide the keyboard
+static void show_keyboard(JNIEnv *env, int on)
+{
+	jclass c = env->GetObjectClass(view);
+	jmethodID m = env->GetMethodID(c, "setTextInput", "(Z)V");
+	if (m) env->CallVoidMethod(view, m, (jboolean)on);
+	env->DeleteLocalRef(c);
+}
+
 // ---- the render thread: the PC's display, keyboard and gamepad ---------------
 
 static void renderthread(void)
 {
+	JNIEnv *env = NULL;
+	jvm->AttachCurrentThread(&env, NULL);
+	int keyboard_shown = 0;
+	static int typed[64];
+	int ntyped_here = 0;
+
 	for (;;)
 	{
 		pthread_mutex_lock(&lock);
 		int changed = window_changed;
 		ANativeWindow *win = new_window;
 		window_changed = 0;
-		struct { int index, down; } keys[256];
-		int n = nkeys;
-		memcpy(keys, keyqueue, sizeof keyqueue[0] * n);
-		nkeys = 0;
-		sys_pad pad = padstate;
-		int havepad = pad_connected;
 		pthread_mutex_unlock(&lock);
 
 		if (changed)
@@ -296,8 +356,44 @@ static void renderthread(void)
 			}
 		}
 
+		EGLint w = 0, h = 0;
+		if (surface != EGL_NO_SURFACE)
+		{
+			eglQuerySurface(display, surface, EGL_WIDTH, &w);
+			eglQuerySurface(display, surface, EGL_HEIGHT, &h);
+		}
+
+		// everything the Java side handed over since the last frame
+		pthread_mutex_lock(&lock);
+		struct { int index, down; } keys[256];
+		int n = nkeys;
+		memcpy(keys, keyqueue, sizeof keyqueue[0] * n);
+		nkeys = 0;
+		while (ntyped > 0 && ntyped_here < 64)
+		{
+			typed[ntyped_here++] = typequeue[0];
+			memmove(typequeue, typequeue + 1, sizeof typequeue[0] * --ntyped);
+		}
+		if (w && h) touch_layout(w, h, density);
+		sys_pad pad = padstate;
+		int havepad = pad_connected;
+		unsigned touched = sys_textinput ? 0 : touch_buttons();
+		touch_view tv;
+		touch_snapshot(&tv);
+		if (sys_textinput) tv.visible = 0;
+		pthread_mutex_unlock(&lock);
+
 		for (int i = 0; i < n; i++) sys_send_key(keys[i].index, keys[i].down);
-		sys_pad_update(havepad ? &pad : NULL);
+		typing_update(typed, &ntyped_here);
+		if (!havepad) memset(&pad, 0, sizeof pad);
+		pad.buttons |= touched;
+		sys_pad_update(havepad || touched ? &pad : NULL);
+
+		if (sys_textinput != keyboard_shown && env)
+		{
+			keyboard_shown = sys_textinput;
+			show_keyboard(env, keyboard_shown);
+		}
 
 		if (surface == EGL_NO_SURFACE)
 		{
@@ -305,6 +401,7 @@ static void renderthread(void)
 			continue;
 		}
 		draw();
+		touch_draw(&tv, w, h);
 		if (!eglSwapBuffers(display, surface))
 		{
 			// lost the context (some devices after a pause): start over on the next window
@@ -352,12 +449,18 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved)
 }
 
 JNIEXPORT void JNICALL Java_wootbeer_opcarnage_CarnageView_nativeStart(JNIEnv *env, jclass c,
-	jobject act, jstring datadir)
+	jobject act, jobject v, jstring datadir, jfloat dens)
 {
-	// the activity can be made again while the game keeps running
-	jobject old = activity;
+	// the activity and view can be made again while the game keeps running
+	pthread_mutex_lock(&lock);
+	jobject old = activity, oldview = view;
 	activity = env->NewGlobalRef(act);
+	view = env->NewGlobalRef(v);
+	density = dens;
+	touch_set_visible(!pad_connected);
+	pthread_mutex_unlock(&lock);
 	if (old) env->DeleteGlobalRef(old);
+	if (oldview) env->DeleteGlobalRef(oldview);
 	if (started) return;
 	started = 1;
 	const char *dir = env->GetStringUTFChars(datadir, NULL);
@@ -406,6 +509,7 @@ JNIEXPORT jboolean JNICALL Java_wootbeer_opcarnage_CarnageView_nativeKey(JNIEnv 
 	int code = pc_scancode(keycode);
 	if (!code) return JNI_FALSE;
 	pthread_mutex_lock(&lock);
+	if (keycode != AKEYCODE_BACK) touch_set_visible(0);   // a keyboard is in use
 	if (nkeys < 256)
 	{
 		keyqueue[nkeys].index = code >= 0x100 ? code - 0x100 + 128 : code;
@@ -420,11 +524,29 @@ JNIEXPORT void JNICALL Java_wootbeer_opcarnage_CarnageView_nativePad(JNIEnv *env
 	jboolean connected, jint buttons, jfloat lx, jfloat ly, jfloat rx, jfloat ry, jfloat lt, jfloat rt)
 {
 	pthread_mutex_lock(&lock);
+	// the gamepad is in use: hide the touch controls
+	if (buttons || fabsf(lx) > 0.5f || fabsf(ly) > 0.5f || fabsf(rx) > 0.5f || fabsf(ry) > 0.5f || rt > 0.5f)
+		touch_set_visible(0);
 	pad_connected = connected;
 	padstate.buttons = (unsigned)buttons;
 	padstate.lx = lx; padstate.ly = ly;
 	padstate.rx = rx; padstate.ry = ry;
 	padstate.lt = lt; padstate.rt = rt;
+	pthread_mutex_unlock(&lock);
+}
+
+JNIEXPORT void JNICALL Java_wootbeer_opcarnage_CarnageView_nativeTouch(JNIEnv *env, jclass c,
+	jint action, jint pointer, jfloat x, jfloat y)
+{
+	pthread_mutex_lock(&lock);
+	touch_event(action, pointer, x, y);
+	pthread_mutex_unlock(&lock);
+}
+
+JNIEXPORT void JNICALL Java_wootbeer_opcarnage_CarnageView_nativeType(JNIEnv *env, jclass c, jint ch)
+{
+	pthread_mutex_lock(&lock);
+	if (ntyped < 64) typequeue[ntyped++] = ch;
 	pthread_mutex_unlock(&lock);
 }
 

@@ -142,7 +142,7 @@ char firstscreen = 1;
 unsigned char waspcounter = 0;
 
 // lines 232-350
-int carnage_main(int argc, char *argv[])  // PORT: called from the SDL2 shell
+int carnage_main(int argc, char *argv[])  // PORT: called from the shell
 {
 	char globalerror;
 	i16 count;
