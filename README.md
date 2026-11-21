@@ -1,2 +1,71 @@
-# opcarnagedecomp
-Operation Carnage DOS Decomp and Port
+Operation Carnage Decomp
+========================
+
+A decompile of Operation Carnage (1996, DOS) and a PC port of it.  
+The decomp builds back to the exact bytes of the original CARNAGE.EXE.  
+The PC port runs that same code on SDL2. Android is planned next.
+
+This is an unofficial fan project. No game data is included.  
+You will need the game files from a licensed copy in order to play it.
+
+Game Files
+----------
+Copy these from your Operation Carnage folder:  
+RESOURCE.1 to RESOURCE.7, RESOURCE.DES, CONFIG.DAT, HIGH.SCR
+
+The game looks for them in this order:
+1. The folder given on the command line
+2. The folder in the `CARNAGE_DATA` environment variable
+3. The current folder
+4. Next to carnage.exe, or an `OpCarna` folder next to it or above it
+
+Settings and high scores are saved to CONFIG.DAT and HIGH.SCR in that folder, same as the original.
+
+Controls
+--------
+Default keys are the same as the original.  
+Arrows move, Ctrl fires, Shift changes weapon, Space drops a bomb.  
+Esc quits, P pauses, F1 is help.  
+F11 or Alt+Enter toggles full screen.
+
+Gamepad:
+
+| Gamepad | Game |
+|---|---|
+| Left stick / D-pad | Move, menus |
+| Right stick | Fire direction (Advanced control in Options) |
+| A, Right trigger | Fire (A is also Enter) |
+| B, Back | Esc |
+| X | Bomb |
+| Y, Shoulders | Change weapon |
+| Start | Enter |
+
+Building
+--------
+Needs CMake and a C++14 compiler. SDL2 is downloaded automatically if it isn't found.
+
+```
+cmake -S . -B build
+cmake --build build --config Release
+```
+
+Tested with GCC on Linux and MinGW for Windows. Visual Studio should work too, open the folder and build `carnage`.
+
+Layout
+------
+- `decomp/` The byte matching decomp and its tools. See [decomp/README.md](decomp/README.md)
+- `src/game/` The game code, made from the decomp by `tools/mkport.py`
+- `src/sys/` The PC side. Stands in for the DOS hardware the game used (VGA, keyboard, timer, XMS, files, sound)
+- `tools/mkport.py` Makes `src/game` from `decomp/src`
+
+The game code is kept as close to the decomp as possible. Changes are marked `PORT:`.  
+To remake it after changing the decomp:
+
+```
+python tools/mkport.py decomp/src src/game
+```
+
+Issues and Limitations
+----------------------
+- Sound is a simple mixer standing in for the DiamondWare Sound ToolKit. Should sound the same but needs more testing.
+- Behaviour is 1:1 with the original, bugs included. Fixes and new features will come later as options.

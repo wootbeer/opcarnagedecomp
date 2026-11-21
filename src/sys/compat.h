@@ -1,0 +1,56 @@
+// compat.h -- what the 1996 game code got from Borland's DOS headers, for a
+// modern 32/64-bit compiler. Included first by every game module.
+
+#ifndef CARNAGE_COMPAT_H
+#define CARNAGE_COMPAT_H
+
+#include <stdint.h>
+#include <string.h>
+#include <stdlib.h>
+#include <iostream>
+using namespace std;
+
+// The game was written for 16-bit ints; the port keeps them 16-bit.
+typedef int16_t i16;
+typedef uint16_t u16;
+typedef int32_t i32;
+typedef uint32_t u32;
+
+// 16-bit pointer and calling-convention keywords
+#define far
+#define near
+#define huge
+#define pascal
+#define cdecl
+#define interrupt
+
+// Borland C++ stdlib.h: random(n) and randomize() on Borland's own rand()
+i16 bc_random(i16 num);
+void bc_randomize(void);
+#undef random
+#define random(num) bc_random(num)
+#define randomize() bc_randomize()
+
+// Borland dos.h
+void delay(u16 milliseconds);
+unsigned char inportb(u16 port);
+void outportb(u16 port, unsigned char value);
+void disable(void);
+void enable(void);
+
+// MK_FP turns the game's segment values (the two off-screen pages and the
+// VGA window at A000) into pointers into the emulated 64 KB segments.
+void *sys_mkfp(u16 segment, u16 offset);
+#define MK_FP(seg, ofs) sys_mkfp((u16)(seg), (u16)(ofs))
+
+// The game's buffers get 64 KB of slack: it sometimes copies a little past
+// the end of one (65000 bytes out of the 64000-byte sprite buffer), which on
+// DOS just read the next heap block.
+void *sys_calloc(size_t count, size_t size);
+#define calloc(count, size) sys_calloc(count, size)
+
+// A writable copy of a string literal, kept for the whole run like the
+// original (the game writes digits into some of its strings).
+#define WSTR(s) ([]() -> char * { static char wstr_[] = s; return wstr_; }())
+
+#endif

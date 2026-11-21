@@ -1,0 +1,25 @@
+# Build output
+build*/
+out/
+.vs/
+*.exe
+*.dll
+*.OBJ
+*.obj
+OUT.TXT
+__pycache__/
+*.pyc
+
+# Game files and tools are not part of the repo, use your own
+CARNAGE.EXE
+RESOURCE.*
+CONFIG.DAT
+HIGH.SCR
+*.DAT
+*.SCR
+OpCarna/
+decomp/tc
+decomp/bc
+
+# Test screenshots
+shot-*.bmp

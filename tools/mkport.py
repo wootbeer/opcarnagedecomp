@@ -1,0 +1,137 @@
+"""Make the portable copy of the game modules from the byte-matching decomp.
+
+usage: python tools/mkport.py decomp/src src/game
+
+The decomp stays exactly as it is (it compiles to the original bytes with
+Turbo C++ 3.0). This script copies the game modules and applies only what a
+modern 32/64-bit compiler needs:
+
+  - int / unsigned int / long become i16 / u16 / i32 / u32, so arithmetic and
+    memory layout stay 16-bit like the original (room files are read straight
+    into int arrays, for example)
+  - DOS headers become compat.h
+  - string literals the game writes into get a writable static copy (WSTR)
+  - the few inline asm blocks become C, and a handful of other spots marked
+    PORT: below
+"""
+import sys, re, os
+
+src, out = sys.argv[1], sys.argv[2]
+MODULES = ['CARNAGE.H', 'DWS.H', 'XTERM1.CPP', 'COLLIDE.CPP', 'MONSTER.CPP', 'OPTIONS.CPP', 'SOUND.CPP']
+
+def types(s):
+    s = re.sub(r'\bunsigned long\b', 'u32', s)
+    s = re.sub(r'\blong\b', 'i32', s)
+    s = re.sub(r'\bunsigned int\b', 'u16', s)
+    s = re.sub(r'\bint\b', 'i16', s)
+    return s
+
+
+def fullstrings(s):
+    # C allows "abc" to fill char x[3] exactly (no terminating NUL); C++ doesn't.
+    # Spell those strings out as character lists.
+    def fix_decl(m):
+        width = int(m.group(2))
+        def fix_str(sm):
+            body = sm.group(0)[1:-1]
+            chars = re.findall(r'\\.|.', body)
+            if len(chars) != width: return sm.group(0)
+            return '{' + ', '.join("'" + (c if c != "'" else "\\'") + "'" for c in chars) + '}'
+        return m.group(1) + re.sub(r'"(?:[^"\\]|\\.)*"', fix_str, m.group(3))
+    return re.sub(r'(char \w+\[\d+\]\[(\d+)\] = )(\{.*\};)', fix_decl, s)
+
+def patch(s, old, new, name, count=1):
+    n = s.count(old)
+    if n != count:
+        sys.exit(f"{name}: expected {count} of {old!r}, found {n}")
+    return s.replace(old, new)
+
+def wstr(s):
+    # x = "literal";  ->  x = WSTR("literal");   (also for declarations)
+    return re.sub(r'(\b\w+ = )("(?:[^"\\]|\\.)*")(;)', r'\1WSTR(\2)\3', s)
+
+for name in MODULES:
+    s = open(os.path.join(src, name), encoding='latin-1').read()
+    s = s.replace('\r\n', '\n')
+    s = re.sub(r'#include <(stdlib|iostream|dos)\.h>\n', '', s)
+    if name.endswith('.CPP'):
+        s = s.replace('#include "CARNAGE.H"', '#include "compat.h"\n#include "CARNAGE.H"', 1)
+        s = wstr(s)
+        s = fullstrings(s)
+        s = re.sub(r'\bregister ', '', s)
+    if name == 'CARNAGE.H':
+        s = '#include "compat.h"\n' + s
+        s = patch(s, 'extern char keybstatus[256];',
+                  '// PORT: volatile -- the keyboard "interrupt" runs on another thread\nextern volatile char keybstatus[256];', name)
+        s = patch(s, 'extern void interrupt (far *oldkeybhandler)(...);\n', '', name)
+        s = patch(s, 'void interrupt newkeybhandler(...);\n', 'void newkeybhandler(unsigned char scancode);\n', name)
+    if name == 'DWS.H':
+        s = patch(s, 'unsigned char far *snd;', 'char far *snd;  // PORT: the game assigns char pointers', name)
+        s = s.replace(' far pascal ', ' ')  # PORT: plain C calls (windows.h defines pascal)
+    if name == 'XTERM1.CPP':
+        s = patch(s, 'int main(int argc, char *argv[])', 'int carnage_main(int argc, char *argv[])  // PORT: called from the SDL2 shell', name)
+        s = patch(s, '''	asm push ds
+	asm push si
+	asm mov ax,screen2seg
+	asm mov ds,ax
+	asm mov ax,0xf000
+	asm mov si,ax
+	asm mov cx,0x500
+clearhud:
+	asm xor ax,ax
+	asm mov [si],ax
+	asm add si,2
+	asm loop clearhud
+	asm pop si
+	asm pop ds
+''', '''	// PORT: was inline asm clearing the status-bar rows of the background page
+	memset(MK_FP(screen2seg, 0xF000), 0, 0x500 * 2);
+''', name)
+        s = patch(s, '''			asm mov al,0
+			asm mov dx,0x3c8
+			asm out dx,al
+			asm inc dx
+			asm mov al,blitz_red
+			asm out dx,al
+			asm mov al,blitz_green
+			asm out dx,al
+			asm mov al,blitz_blue
+			asm out dx,al
+''', '''			// PORT: was inline asm setting colour 0 (the lightning flash)
+			outportb(0x3C8, 0);
+			outportb(0x3C9, blitz_red);
+			outportb(0x3C9, blitz_green);
+			outportb(0x3C9, blitz_blue);
+''', name)
+    if name == 'OPTIONS.CPP':
+        s = patch(s, '''	asm mov ah, 0x48
+	asm mov bx, 0xFFFF
+	asm int 0x21
+	asm mov memory, bx
+''', '''	memory = 40000;  // PORT: was a DOS memory query; report plenty of free paragraphs
+''', name)
+        for seg in ('screen2seg', 'screen1seg'):
+            s = patch(s, '\tasm push ds\n\tasm push si\n\n\tasm mov ah, 0x3F\n\tasm mov bx, handle\n\tasm mov cx, 0xFA00\n\tasm mov ds, screen2seg\n\tasm mov dx, 0\n\tasm mov si, dx\n\n\tasm int 0x21\n\n\tasm pop si\n\tasm pop ds\n\n'.replace('screen2seg', seg),
+                      '\t// PORT: was a DOS read (INT 21h) of 64000 bytes straight into the page\n\treadfile((char *)MK_FP(%s, 0), 0xFA00, handle);\n\n' % seg, name)
+    if name == 'SOUND.CPP':
+        # Borland evaluated arguments right to left, so the ++ in the high-word
+        # argument happened before the low word was read. Spell that out.
+        old = '''		transferfromXMS(16000, music1XMShandle, sound_musicoffset[musicsequence[num - 1][current_musicsequence] - 1][0],
+			*(sound_musicoffset[musicsequence[num - 1][current_musicsequence++] - 1] + 1), @BUF@);'''
+        for buf in ('musicbuffer', 'musicbuffer + 16000'):
+            o = old.replace('@BUF@', buf)
+            s = patch(s, o, '''		{	// PORT: Borland evaluated these arguments right to left; keep that order
+			unsigned int hi = *(sound_musicoffset[musicsequence[num - 1][current_musicsequence++] - 1] + 1);
+			unsigned int lo = sound_musicoffset[musicsequence[num - 1][current_musicsequence] - 1][0];
+			transferfromXMS(16000, music1XMShandle, lo, hi, @BUF@);
+		}'''.replace('@BUF@', buf), name)
+    s = types(s)
+    s = s.replace('i16 carnage_main(i16 argc', 'int carnage_main(int argc')
+    if name == 'XTERM1.CPP':
+        s = patch(s, 'roomspritebuffer + (u16)graphic[count];', 'roomspritebuffer + (u16)(uintptr_t)graphic[count];  // PORT: offset kept in a pointer', name)
+        s = patch(s, 'loadfile("resource.des", resourcepointers, 4800);', 'loadfile("resource.des", (char *)resourcepointers, 4800);', name)
+    if 'asm ' in s and name not in ('CARNAGE.H',):
+        left = [l for l in s.split('\n') if re.match(r'\s*asm\s', l)]
+        if left: sys.exit(f"{name}: inline asm left: {left[:3]}")
+    open(os.path.join(out, name), 'w', newline='\n').write(s)
+    print('wrote', name)
