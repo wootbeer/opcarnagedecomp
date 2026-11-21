@@ -10,111 +10,19 @@
 
 int carnage_main(int argc, char *argv[]);
 
-unsigned char sys_vram[65536];
-volatile unsigned char sys_dac[768];
-volatile int sys_videomode = 3;
-volatile char sys_textscreen[25][80];
-volatile unsigned char sys_textattr[25][80];
-
 static SDL_Window *window;
 static SDL_Renderer *renderer;
 static SDL_Texture *screen, *scaled;
 static volatile int game_finished;
 
-// ---- vertical retrace: mode 13h runs at 70 Hz --------------------------
-
-void sys_wait_retrace(void)
-{
-	Uint64 freq = SDL_GetPerformanceFrequency();
-	Uint64 period = freq / 70;
-	Uint64 now = SDL_GetPerformanceCounter();
-	Uint64 next = (now / period + 1) * period;
-	while ((now = SDL_GetPerformanceCounter()) < next)
-		if (next - now > freq / 500) SDL_Delay(1);
-}
-
-// ---- text mode: cout output at the cursor, like the DOS console ---------
-
-#include "textfont.h"
-#include <streambuf>
-
-static int cursorx, cursory;
 static SDL_Texture *textscreen;
-
-void sys_text_clear(void)
-{
-	memset((void *)sys_textscreen, ' ', sizeof sys_textscreen);
-	memset((void *)sys_textattr, 7, sizeof sys_textattr);
-	cursorx = cursory = 0;
-}
-
-static void text_put(char c)
-{
-	if (c == '\n') { cursorx = 0; cursory++; }
-	else if (c == '\r') cursorx = 0;
-	else
-	{
-		sys_textscreen[cursory][cursorx] = c;
-		sys_textattr[cursory][cursorx] = 7;
-		if (++cursorx == 80) { cursorx = 0; cursory++; }
-	}
-	if (cursory == 25)
-	{
-		memmove((void *)sys_textscreen, (void *)sys_textscreen[1], 24 * 80);
-		memmove((void *)sys_textattr, (void *)sys_textattr[1], 24 * 80);
-		memset((void *)sys_textscreen[24], ' ', 80);
-		memset((void *)sys_textattr[24], 7, 80);
-		cursory = 24;
-	}
-}
-
-class textbuf : public std::streambuf
-{
-	std::streambuf *chained;
-protected:
-	int overflow(int c)
-	{
-		if (c != EOF) { text_put((char)c); chained->sputc((char)c); }
-		return c;
-	}
-public:
-	textbuf(std::streambuf *next) : chained(next) {}
-};
-
-void sys_text_install(void)
-{
-	static textbuf buf(std::cout.rdbuf());
-	sys_text_clear();
-	std::cout.rdbuf(&buf);
-}
-
-// text2 sets the BIOS cursor as it writes
-void sys_text_cursor(int x, int y)
-{
-	cursorx = x < 80 ? x : 79;
-	cursory = y < 25 ? y : 24;
-}
 
 static void draw_text(void)
 {
-	static const Uint32 vga[16] = {
-		0x000000, 0x0000AA, 0x00AA00, 0x00AAAA, 0xAA0000, 0xAA00AA, 0xAA5500, 0xAAAAAA,
-		0x555555, 0x5555FF, 0x55FF55, 0x55FFFF, 0xFF5555, 0xFF55FF, 0xFFFF55, 0xFFFFFF };
 	void *pixels;
 	int pitch;
 	if (SDL_LockTexture(textscreen, NULL, &pixels, &pitch) != 0) return;
-	for (int row = 0; row < 25; row++)
-		for (int col = 0; col < 80; col++)
-		{
-			unsigned char c = sys_textscreen[row][col], a = sys_textattr[row][col];
-			Uint32 fg = 0xFF000000u | vga[a & 15], bg = 0xFF000000u | vga[(a >> 4) & 7];
-			const unsigned char *glyph = c >= 32 && c < 127 ? textfont[c - 32] : textfont[0];
-			for (int y = 0; y < 16; y++)
-			{
-				Uint32 *p = (Uint32 *)((Uint8 *)pixels + (row * 16 + y) * pitch) + col * 8;
-				for (int x = 0; x < 8; x++) p[x] = glyph[y] & (0x80 >> x) ? fg : bg;
-			}
-		}
+	sys_draw_text((uint32_t *)pixels, pitch / 4, SYS_ARGB);
 	SDL_UnlockTexture(textscreen);
 }
 
@@ -186,69 +94,36 @@ static int pc_scancode(SDL_Scancode s)
 	}
 }
 
-// Send a make or break code through the keyboard interrupt handler.
-// index is the keybstatus index (scan code, +128 for E0 keys).
-static void send_key(int index, int down)
-{
-	if (index <= 0 || index > 255) return;
-	if (index >= 128)
-	{
-		newkeybhandler(0xE0);
-		newkeybhandler((unsigned char)((index - 128) | (down ? 0 : 0x80)));
-	}
-	else newkeybhandler((unsigned char)(index | (down ? 0 : 0x80)));
-}
-
-// ---- gamepads: mapped onto the keys the game reads ----------------------
-//
-// left stick / d-pad  -> movement keys (and the arrow keys the menus use)
-// right stick         -> fire directions (the Advanced control method)
-// A / right trigger   -> fire, Enter, Y (yes in the Y/N questions)
-// B                   -> Esc, N (no)      X -> Space       Back -> P (pause)
-// Y, shoulders        -> weapon cycle (Shift)              Start -> Enter
+// ---- gamepads: mapped onto the game's keys by sys_pad_update ------------
 
 static SDL_GameController *pad;
-static unsigned char padheld[256];
+
+static float axis(SDL_GameControllerAxis a)
+{
+	return SDL_GameControllerGetAxis(pad, a) / 32768.0f;
+}
 
 static void pad_update(void)
 {
-	unsigned char want[256];
-	memset(want, 0, sizeof want);
-	if (pad)
-	{
-		const int dead = 12000;
-		int lx = SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_LEFTX);
-		int ly = SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_LEFTY);
-		int rx = SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_RIGHTX);
-		int ry = SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_RIGHTY);
-		int up = ly < -dead || SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_DPAD_UP);
-		int down = ly > dead || SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_DPAD_DOWN);
-		int left = lx < -dead || SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_DPAD_LEFT);
-		int right = lx > dead || SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_DPAD_RIGHT);
-		// the configured movement keys, plus the E0 arrow keys the menus read
-		if (up) want[keyup] = want[200] = 1;
-		if (down) want[keydown] = want[208] = 1;
-		if (left) want[keyleft] = want[203] = 1;
-		if (right) want[keyright] = want[205] = 1;
-		if (ry < -dead) want[keyfireup] = 1;
-		if (ry > dead) want[keyfiredown] = 1;
-		if (rx < -dead) want[keyfireleft] = 1;
-		if (rx > dead) want[keyfireright] = 1;
-		if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_A) ||
-			SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_TRIGGERRIGHT) > 16000)
-			want[keyfire] = 1;
-		if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_A)) want[0x1C] = want[0x15] = 1;
-		if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_START)) want[0x1C] = 1;
-		if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_B)) want[0x01] = want[0x31] = 1;
-		if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_BACK)) want[0x19] = 1;
-		if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_X)) want[0x39] = 1;
-		if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_Y) ||
-			SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_LEFTSHOULDER) ||
-			SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER)) want[0x2A] = 1;
-	}
-	want[0] = 0;
-	for (int i = 1; i < 256; i++)
-		if (want[i] != padheld[i]) { padheld[i] = want[i]; send_key(i, want[i]); }
+	if (!pad) { sys_pad_update(NULL); return; }
+	static const struct { SDL_GameControllerButton b; unsigned bit; } map[] = {
+		{ SDL_CONTROLLER_BUTTON_A, SYS_PAD_A }, { SDL_CONTROLLER_BUTTON_B, SYS_PAD_B },
+		{ SDL_CONTROLLER_BUTTON_X, SYS_PAD_X }, { SDL_CONTROLLER_BUTTON_Y, SYS_PAD_Y },
+		{ SDL_CONTROLLER_BUTTON_LEFTSHOULDER, SYS_PAD_L1 }, { SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, SYS_PAD_R1 },
+		{ SDL_CONTROLLER_BUTTON_START, SYS_PAD_START }, { SDL_CONTROLLER_BUTTON_BACK, SYS_PAD_BACK },
+		{ SDL_CONTROLLER_BUTTON_DPAD_UP, SYS_PAD_UP }, { SDL_CONTROLLER_BUTTON_DPAD_DOWN, SYS_PAD_DOWN },
+		{ SDL_CONTROLLER_BUTTON_DPAD_LEFT, SYS_PAD_LEFT }, { SDL_CONTROLLER_BUTTON_DPAD_RIGHT, SYS_PAD_RIGHT } };
+	sys_pad p;
+	p.buttons = 0;
+	for (unsigned i = 0; i < sizeof map / sizeof map[0]; i++)
+		if (SDL_GameControllerGetButton(pad, map[i].b)) p.buttons |= map[i].bit;
+	p.lx = axis(SDL_CONTROLLER_AXIS_LEFTX);
+	p.ly = axis(SDL_CONTROLLER_AXIS_LEFTY);
+	p.rx = axis(SDL_CONTROLLER_AXIS_RIGHTX);
+	p.ry = axis(SDL_CONTROLLER_AXIS_RIGHTY);
+	p.lt = axis(SDL_CONTROLLER_AXIS_TRIGGERLEFT);
+	p.rt = axis(SDL_CONTROLLER_AXIS_TRIGGERRIGHT);
+	sys_pad_update(&p);
 }
 
 // ---- display -------------------------------------------------------------
@@ -259,21 +134,7 @@ static void present(void)
 	int pitch;
 	if (SDL_LockTexture(screen, NULL, &pixels, &pitch) == 0)
 	{
-		Uint32 pal[256];
-		for (int i = 0; i < 256; i++)
-		{
-			int r = sys_dac[i * 3] & 63, g = sys_dac[i * 3 + 1] & 63, b = sys_dac[i * 3 + 2] & 63;
-			pal[i] = 0xFF000000u | ((r * 255 / 63) << 16) | ((g * 255 / 63) << 8) | (b * 255 / 63);
-		}
-		for (int y = 0; y < 200; y++)
-		{
-			Uint32 *row = (Uint32 *)((Uint8 *)pixels + y * pitch);
-			const unsigned char *src = sys_vram + y * 320;
-			if (sys_videomode == 0x13)
-				for (int x = 0; x < 320; x++) row[x] = pal[src[x]];
-			else
-				for (int x = 0; x < 320; x++) row[x] = 0xFF000000u;
-		}
+		if (sys_videomode == 0x13) sys_draw_graphics((uint32_t *)pixels, pitch / 4, SYS_ARGB);
 		SDL_UnlockTexture(screen);
 	}
 
@@ -351,7 +212,7 @@ static void test_hooks(Uint32 start)
 		unsigned ms, index; char ud; int n = 0;
 		if (sscanf(script, " %u:%x:%c%n", &ms, &index, &ud, &n) != 3) { script = 0; break; }
 		if (ms > now) break;
-		send_key(index, ud == 'd');
+		sys_send_key(index, ud == 'd');
 		script += n;
 	}
 	while (shots && *shots)
@@ -485,7 +346,7 @@ int main(int argc, char *argv[])
 				if (!e.key.repeat)
 				{
 					int code = pc_scancode(e.key.keysym.scancode);
-					if (code) send_key(code >= 0x100 ? code - 0x100 + 128 : code, e.type == SDL_KEYDOWN);
+					if (code) sys_send_key(code >= 0x100 ? code - 0x100 + 128 : code, e.type == SDL_KEYDOWN);
 				}
 				break;
 			case SDL_CONTROLLERDEVICEADDED:

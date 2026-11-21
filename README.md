@@ -56,6 +56,12 @@ Gamepad:
 | Start | Enter |
 | Back | Pause |
 
+Android
+-------
+Work in progress. Open the `android` folder in Android Studio and press Run.  
+On first launch it asks for the folder with your game files and copies them into the app.  
+Gamepad and keyboard work. Touch controls aren't done yet.
+
 Building
 --------
 Needs CMake and a C++14 compiler. SDL2 is downloaded automatically if it isn't found.
@@ -74,7 +80,9 @@ Layout
 ------
 - `decomp/` The byte matching decomp and its tools. See [decomp/README.md](decomp/README.md)
 - `src/game/` The game code, made from the decomp by `tools/mkport.py`
-- `src/sys/` The PC side. Stands in for the DOS hardware the game used (VGA, keyboard, timer, XMS, files, sound)
+- `src/sys/` Stands in for the DOS hardware the game used (VGA, keyboard, timer, XMS, files, sound). Shared by PC and Android
+- `src/sys/main.cpp`, `plat_sdl.cpp` The PC shell on SDL2
+- `android/` The Android project. Its shell is in `android/app/src/main`
 - `tools/mkport.py` Makes `src/game` from `decomp/src`
 
 The game code is kept as close to the decomp as possible. Changes are marked `PORT:`.  

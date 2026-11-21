@@ -4,7 +4,6 @@
 
 #include "sys.h"
 #include "CARNAGE.H"
-#include <SDL.h>
 
 i16 error = 0;
 u16 screen1seg = 0;

@@ -1,11 +1,11 @@
-// dws.cpp -- the DiamondWare Sound ToolKit calls the game makes, on SDL2
-// audio: four voices of 8 kHz signed 8-bit DWD samples mixed like the STK's
+// dws.cpp -- the DiamondWare Sound ToolKit calls the game makes, on the
+// platform audio stream: four voices of 8 kHz signed 8-bit DWD samples mixed like the STK's
 // software mixer, with the game's priorities and sound numbers.
 
 #include "sys.h"
 #include "CARNAGE.H"
 #include "DWS.H"
-#include <SDL.h>
+#include "plat.h"
 
 #define NVOICES 4
 
@@ -19,13 +19,13 @@ struct voice
 };
 
 static voice voices[NVOICES];
-static SDL_AudioDeviceID device;
+static int device;
 static u16 nextsoundnum = 1;
 static u32 playcounter;
 static int inhook;
 
-void sys_audio_lock(void) { if (device) SDL_LockAudioDevice(device); }
-void sys_audio_unlock(void) { if (device) SDL_UnlockAudioDevice(device); }
+void sys_audio_lock(void) { if (device) plat_audio_lock(); }
+void sys_audio_unlock(void) { if (device) plat_audio_unlock(); }
 
 // A voice just finished. On the DOS original the 291 Hz timer interrupt
 // notices within 3 ms and queues the next music chunk; doing it here, at the
@@ -38,10 +38,8 @@ static void voice_ended(void)
 	inhook = 0;
 }
 
-static void SDLCALL mix(void *unused, Uint8 *stream, int len)
+static void mix(short *out, int n)
 {
-	Sint16 *out = (Sint16 *)stream;
-	int n = len / 2;
 	for (int i = 0; i < n; i++)
 	{
 		int sum = 0, ended = 0;
@@ -61,29 +59,19 @@ static void SDLCALL mix(void *unused, Uint8 *stream, int len)
 		// the Sound Blaster's 8-bit DAC clips the mix
 		if (sum > 127) sum = 127;
 		if (sum < -128) sum = -128;
-		out[i] = (Sint16)(sum * 256);
+		out[i] = (short)(sum * 256);
 		if (ended) voice_ended();
 	}
 }
 
 void sys_audio_open(void)
 {
-	SDL_AudioSpec want, have;
-	if (device) return;
-	SDL_zero(want);
-	want.freq = 8000;
-	want.format = AUDIO_S16SYS;
-	want.channels = 1;
-	want.samples = 256;
-	want.callback = mix;
-	device = SDL_OpenAudioDevice(NULL, 0, &want, &have, 0);
-	if (!device) { sys_log("audio: %s", SDL_GetError()); return; }
-	SDL_PauseAudioDevice(device, 0);
+	if (!device) device = plat_audio_open(8000, mix);
 }
 
 void sys_audio_close(void)
 {
-	if (device) SDL_CloseAudioDevice(device);
+	if (device) plat_audio_close();
 	device = 0;
 }
 

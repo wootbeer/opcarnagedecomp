@@ -1,5 +1,5 @@
 // keyboard.cpp -- KEYBOARD.CPP for the port. The keyboard "interrupt" is fed
-// PC scan codes by the SDL2 shell; its logic is the decompiled handler.
+// PC scan codes by the shell; its logic is the decompiled handler.
 // keybstatus[] is indexed by scan code (+128 for E0-prefixed keys);
 // 248-255 hold the joystick directions and buttons.
 

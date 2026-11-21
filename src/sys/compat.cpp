@@ -2,7 +2,7 @@
 
 #include "sys.h"
 #include "CARNAGE.H"
-#include <SDL.h>
+#include "plat.h"
 #include <time.h>
 #include <stdarg.h>
 
@@ -33,7 +33,8 @@ void delay(u16 milliseconds)
 {
 	u32 ms = milliseconds;
 	if (sys_fastclock_running) ms /= 16;
-	SDL_Delay(ms);
+	plat_delay(ms);
+	while (sys_hold) plat_delay(10);
 }
 
 #undef calloc
@@ -78,6 +79,6 @@ void sys_log(const char *fmt, ...)
 {
 	va_list ap;
 	va_start(ap, fmt);
-	SDL_LogMessageV(SDL_LOG_CATEGORY_APPLICATION, SDL_LOG_PRIORITY_INFO, fmt, ap);
+	plat_logv(fmt, ap);
 	va_end(ap);
 }

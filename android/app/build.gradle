@@ -1,0 +1,65 @@
+apply plugin: 'com.android.application'
+
+// Release signing comes from keystore.properties (see keystore.properties.example).
+// Without it, release builds use the debug key.
+def keystorePropertiesFile = rootProject.file("keystore.properties")
+def keystoreProperties = new Properties()
+def hasReleaseSigning = keystorePropertiesFile.exists()
+if (hasReleaseSigning) {
+	keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+}
+
+android {
+	namespace 'wootbeer.opcarnage'
+	compileSdkVersion 31
+	buildToolsVersion "31.0.0"
+	defaultConfig {
+		applicationId "wootbeer.opcarnage"
+		minSdkVersion 21
+		targetSdkVersion 31
+		// Bump versionCode on every release, versionName to match
+		versionCode 1
+		versionName "0.1"
+		externalNativeBuild {
+			cmake {
+				arguments "-DANDROID_STL=c++_static"
+			}
+		}
+	}
+	signingConfigs {
+		if (hasReleaseSigning) {
+			release {
+				storeFile file(keystoreProperties['storeFile'])
+				storePassword keystoreProperties['storePassword']
+				keyAlias keystoreProperties['keyAlias']
+				keyPassword keystoreProperties['keyPassword']
+			}
+		}
+	}
+	buildTypes {
+		release {
+			minifyEnabled false
+			signingConfig hasReleaseSigning ? signingConfigs.release : debug.signingConfig
+		}
+	}
+	externalNativeBuild {
+		cmake {
+			path "src/main/cpp/CMakeLists.txt"
+			version "3.10.2"
+		}
+	}
+	splits {
+		abi {
+			enable true
+			reset()
+			include "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
+			universalApk false
+		}
+	}
+	applicationVariants.all { variant ->
+		variant.outputs.all { output ->
+			def abi = output.getFilter(com.android.build.OutputFile.ABI) ?: "universal"
+			outputFileName = "opcarnage-${variant.versionName}-${abi}-${variant.buildType.name}.apk"
+		}
+	}
+}

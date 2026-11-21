@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Placeholder icon: a crosshair on dark grey -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+	android:width="48dp"
+	android:height="48dp"
+	android:viewportWidth="48"
+	android:viewportHeight="48">
+	<path android:fillColor="#FF202020" android:pathData="M6,2h36a4,4 0 0 1 4,4v36a4,4 0 0 1 -4,4h-36a4,4 0 0 1 -4,-4v-36a4,4 0 0 1 4,-4z" />
+	<path android:fillColor="#00000000" android:strokeColor="#FFE0A000" android:strokeWidth="3"
+		android:pathData="M24,10a14,14 0 1 1 0,28a14,14 0 1 1 0,-28z" />
+	<path android:fillColor="#FFE0A000" android:pathData="M22.5,6h3v14h-3zM22.5,28h3v14h-3zM6,22.5h14v3h-14zM28,22.5h14v3h-14z" />
+</vector>

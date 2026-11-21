@@ -1,12 +1,14 @@
 // sys.h -- the PC/Android platform layer under the decompiled game.
 // The game runs on its own thread, like the DOS program; the "hardware"
 // (VGA memory and palette, keyboard interrupt, timer interrupt, sound card)
-// is emulated here and driven by the SDL2 shell.
+// is emulated here and driven by the shell (main.cpp on PC, the Android
+// activity on Android).
 
 #ifndef CARNAGE_SYS_H
 #define CARNAGE_SYS_H
 
 #include "compat.h"
+#include <stdint.h>
 
 // VGA mode 13h: the A000 window and the DAC (6-bit R,G,B per colour)
 extern unsigned char sys_vram[65536];
@@ -32,6 +34,33 @@ void sys_timer_start(void);
 
 // Wait for the next vertical retrace (70 Hz, as in mode 13h)
 void sys_wait_retrace(void);
+
+// Pixels for the shell: mode 13h through the palette (320x200), or the text
+// screen (640x400). order picks the byte order of the 32-bit pixels.
+#define SYS_ARGB 0   // 0xAARRGGBB words (SDL ARGB8888)
+#define SYS_RGBA 1   // R,G,B,A bytes in memory (GL_RGBA)
+void sys_draw_graphics(uint32_t *out, int pitch, int order);
+void sys_draw_text(uint32_t *out, int pitch, int order);
+
+// Set while the app is in the background: the game, timer and sound stop
+extern volatile int sys_hold;
+
+// Keyboard: make/break for a keybstatus index (scan code, +128 for E0 keys)
+void sys_send_key(int index, int down);
+
+// Gamepad state, mapped onto the game's keys by sys_pad_update (NULL = none)
+enum
+{
+	SYS_PAD_A = 1, SYS_PAD_B = 2, SYS_PAD_X = 4, SYS_PAD_Y = 8,
+	SYS_PAD_L1 = 16, SYS_PAD_R1 = 32, SYS_PAD_START = 64, SYS_PAD_BACK = 128,
+	SYS_PAD_UP = 256, SYS_PAD_DOWN = 512, SYS_PAD_LEFT = 1024, SYS_PAD_RIGHT = 2048
+};
+struct sys_pad
+{
+	unsigned buttons;
+	float lx, ly, rx, ry, lt, rt;   // sticks -1..1, triggers 0..1
+};
+void sys_pad_update(const sys_pad *pad);
 
 // Sound card
 void sys_audio_open(void);

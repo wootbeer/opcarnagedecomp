@@ -50,6 +50,9 @@ set(SYS_SOURCES
 	src/sys/fastclok.cpp
 	src/sys/myxms.cpp
 	src/sys/dws.cpp
+	src/sys/screen.cpp
+	src/sys/input.cpp
+	src/sys/plat_sdl.cpp
 	src/sys/main.cpp)
 
 add_executable(carnage WIN32 ${GAME_SOURCES} ${SYS_SOURCES})

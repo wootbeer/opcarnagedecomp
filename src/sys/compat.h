@@ -8,7 +8,8 @@
 #include <string.h>
 #include <stdlib.h>
 #include <iostream>
-using namespace std;
+// only cout from std: the game has globals like "count" that clash with std names
+using std::cout;
 
 // The game was written for 16-bit ints; the port keeps them 16-bit.
 typedef int16_t i16;

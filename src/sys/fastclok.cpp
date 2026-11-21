@@ -4,7 +4,7 @@
 
 #include "sys.h"
 #include "CARNAGE.H"
-#include <SDL.h>
+#include "plat.h"
 
 static volatile i16 fastclock_on = 0;
 static volatile u16 fastclock = 0;
@@ -13,8 +13,8 @@ char fastgameplay = 8;
 
 volatile int sys_fastclock_running = 0;
 
-static Uint64 tick_base;
-static Uint64 ticks_done;
+static uint64_t tick_base;   // microseconds
+static uint64_t ticks_done;
 
 // The timer interrupt handler (static and unnamed in the original)
 static void timertick(void)
@@ -25,26 +25,35 @@ static void timertick(void)
 	fastclock++;
 }
 
-static int SDLCALL timerthread(void *unused)
+static uint64_t ticks_due(void)
 {
-	Uint64 freq = SDL_GetPerformanceFrequency();
+	return (uint64_t)((double)(plat_ticks_us() - tick_base) * SYS_FASTCLOCK_HZ / 1000000.0);
+}
+
+static void timerthread(void)
+{
 	for (;;)
 	{
+		if (sys_hold)
+		{
+			// the app is paused: the PC is frozen, carry on from here afterwards
+			while (sys_hold) plat_delay(10);
+			if (fastclock_on) tick_base = plat_ticks_us() - (uint64_t)(ticks_done * 1000000.0 / SYS_FASTCLOCK_HZ);
+		}
 		if (fastclock_on)
 		{
-			Uint64 due = (Uint64)((double)(SDL_GetPerformanceCounter() - tick_base) * SYS_FASTCLOCK_HZ / (double)freq);
+			uint64_t due = ticks_due();
 			int n = 0;
 			while (ticks_done < due && n++ < 64) { timertick(); ticks_done++; }
 			if (ticks_done < due) ticks_done = due;  // fell behind (debugger, sleep): don't race
 		}
-		SDL_Delay(1);
+		plat_delay(1);
 	}
-	return 0;
 }
 
 void sys_timer_start(void)
 {
-	SDL_CreateThread(timerthread, "fastclock", 0);
+	plat_thread(timerthread, "fastclock");
 }
 
 // lines 70-93
@@ -65,7 +74,7 @@ i16 start_fastclock(void)
 
 	fastclock = 0;
 	ticks_done = 0;
-	tick_base = SDL_GetPerformanceCounter();
+	tick_base = plat_ticks_us();
 	fastclock_on = 1;
 	sys_fastclock_running = 1;
 	return 0;
@@ -80,11 +89,11 @@ void checktimer(void)
 // lines 139-142: end of a frame: wait until fastgameplay ticks have passed
 void synctimer(void)
 {
-	while ((u16)(unsigned char)fastgameplay > (u16)(fastclock - timercount)) SDL_Delay(1);
+	while ((u16)(unsigned char)fastgameplay > (u16)(fastclock - timercount)) plat_delay(1);
 }
 
 // lines 143-146: the same for 60 ticks (end sequence)
 void synctimer2(void)
 {
-	while ((u16)(fastclock - timercount) < 60) SDL_Delay(1);
+	while ((u16)(fastclock - timercount) < 60) plat_delay(1);
 }
