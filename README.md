@@ -8,6 +8,12 @@ The PC port runs that same code on SDL2. Android is planned next.
 This is an unofficial fan project. No game data is included.  
 You will need the game files from a licensed copy in order to play it.
 
+Download
+--------
+Get the latest build from [Releases](https://github.com/wootbeer/opcarnagedecomp/releases).
+- Windows: unzip and run carnage.exe. Nothing else to install.
+- Linux: extract and run `carnage`. Works on most distros from the last few years and the Steam Deck.
+
 Game Files
 ----------
 Copy these from your Operation Carnage folder:  
@@ -20,6 +26,15 @@ The game looks for them in this order:
 4. Next to carnage.exe, or an `OpCarna` folder next to it or above it
 
 Settings and high scores are saved to CONFIG.DAT and HIGH.SCR in that folder, same as the original.
+
+Steam Deck
+----------
+1. In Desktop Mode extract the Linux build somewhere, like `~/Games/opcarnage`
+2. Copy your game files into the same folder
+3. In Steam, Games > Add a Non-Steam Game to My Library, Browse, pick `carnage`
+4. Go back to Gaming Mode and play
+
+It starts full screen on the Deck. Use Steam + X to bring up the keyboard for the password and high score name.
 
 Controls
 --------
@@ -34,11 +49,12 @@ Gamepad:
 |---|---|
 | Left stick / D-pad | Move, menus |
 | Right stick | Fire direction (Advanced control in Options) |
-| A, Right trigger | Fire (A is also Enter) |
-| B, Back | Esc |
+| A, Right trigger | Fire (A is also Enter and Yes) |
+| B | Esc (and No) |
 | X | Bomb |
 | Y, Shoulders | Change weapon |
 | Start | Enter |
+| Back | Pause |
 
 Building
 --------
@@ -50,6 +66,9 @@ cmake --build build --config Release
 ```
 
 Tested with GCC on Linux and MinGW for Windows. Visual Studio should work too, open the folder and build `carnage`.
+
+`tools/release.sh` makes the release zips. The Linux one is built on Ubuntu 20.04 so it runs on older systems too.  
+SDL2 and the C++ runtime are built into the program on both, so there are no extra files or runtimes to install.
 
 Layout
 ------

@@ -203,8 +203,9 @@ static void send_key(int index, int down)
 //
 // left stick / d-pad  -> movement keys (and the arrow keys the menus use)
 // right stick         -> fire directions (the Advanced control method)
-// A / right trigger   -> fire, Enter     B -> Esc        X -> Space
-// Y, shoulders        -> weapon cycle (Shift)             Start -> Enter
+// A / right trigger   -> fire, Enter, Y (yes in the Y/N questions)
+// B                   -> Esc, N (no)      X -> Space       Back -> P (pause)
+// Y, shoulders        -> weapon cycle (Shift)              Start -> Enter
 
 static SDL_GameController *pad;
 static unsigned char padheld[256];
@@ -236,10 +237,10 @@ static void pad_update(void)
 		if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_A) ||
 			SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_TRIGGERRIGHT) > 16000)
 			want[keyfire] = 1;
-		if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_A)) want[0x1C] = 1;
+		if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_A)) want[0x1C] = want[0x15] = 1;
 		if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_START)) want[0x1C] = 1;
-		if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_B) ||
-			SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_BACK)) want[0x01] = 1;
+		if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_B)) want[0x01] = want[0x31] = 1;
+		if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_BACK)) want[0x19] = 1;
 		if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_X)) want[0x39] = 1;
 		if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_Y) ||
 			SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_LEFTSHOULDER) ||
@@ -454,7 +455,10 @@ int main(int argc, char *argv[])
 	sys_timer_start();
 	SDL_CreateThread(gamethread, "carnage", 0);
 
-	int fullscreen = 0;
+	// full screen from the start on a Steam Deck (Steam sets SteamDeck=1)
+	int fullscreen = getenv("SteamDeck") && atoi(getenv("SteamDeck")) == 1;
+	if (fullscreen) SDL_SetWindowFullscreen(window, SDL_WINDOW_FULLSCREEN_DESKTOP);
+	SDL_ShowCursor(fullscreen ? SDL_DISABLE : SDL_ENABLE);
 	Uint32 start = SDL_GetTicks();
 	for (;;)
 	{
@@ -474,6 +478,7 @@ int main(int argc, char *argv[])
 					{
 						fullscreen = !fullscreen;
 						SDL_SetWindowFullscreen(window, fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
+						SDL_ShowCursor(fullscreen ? SDL_DISABLE : SDL_ENABLE);
 					}
 					break;
 				}

@@ -6,6 +6,8 @@ Changelog
 - Decomp finished. All 179 functions and the data match the original exe byte for byte
 - First PC build on SDL2
 - Sound and music through a 4 voice mixer standing in for the DiamondWare Sound ToolKit
-- Gamepad support
+- Gamepad support. A and B also answer the Yes/No questions, Back pauses
 - Full screen toggle with F11 or Alt+Enter
+- Windows and Linux builds with SDL2 built in, no runtimes needed
+- Steam Deck support. Starts full screen and hides the mouse
 - Finds the game files on its own (command line, CARNAGE_DATA, current folder, next to the exe, or an OpCarna folder)

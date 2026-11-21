@@ -20,14 +20,14 @@ option(CARNAGE_FETCH_SDL2 "Download and build SDL2 if it isn't found" ON)
 
 find_package(SDL2 CONFIG QUIET)
 if(NOT SDL2_FOUND AND CARNAGE_FETCH_SDL2)
-	message(STATUS "SDL2 not found, fetching release-2.30.9")
+	message(STATUS "SDL2 not found, fetching release-2.32.10")
 	include(FetchContent)
 	set(SDL_SHARED OFF CACHE BOOL "" FORCE)
 	set(SDL_STATIC ON CACHE BOOL "" FORCE)
 	set(SDL_TEST OFF CACHE BOOL "" FORCE)
 	FetchContent_Declare(SDL2
 		GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
-		GIT_TAG release-2.30.9
+		GIT_TAG release-2.32.10
 		GIT_SHALLOW TRUE)
 	FetchContent_MakeAvailable(SDL2)
 endif()
@@ -68,6 +68,9 @@ endif()
 if(MINGW)
 	# no MinGW runtime DLLs needed next to the exe
 	target_link_options(carnage PRIVATE -static-libgcc -static-libstdc++ -static)
+elseif(UNIX AND NOT APPLE AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+	# only needs the system C library, so it runs on other distros and the Steam Deck
+	target_link_options(carnage PRIVATE -static-libgcc -static-libstdc++)
 endif()
 
 if(TARGET SDL2::SDL2main)
