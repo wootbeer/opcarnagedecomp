@@ -14,6 +14,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
@@ -28,7 +29,7 @@ import java.io.OutputStream;
  * Asks for the player's own Operation Carnage files on first launch, copies them into the
  * app's private storage, then runs the game in a {@link CarnageView}.
  */
-public class CarnageActivity extends Activity {
+public class CarnageActivity extends Activity implements SettingsMenu.Listener {
 	// The game files, as the DOS game has them
 	private static final String[] DATA_FILES = {
 			"RESOURCE.1", "RESOURCE.2", "RESOURCE.3", "RESOURCE.4", "RESOURCE.5", "RESOURCE.6",
@@ -36,6 +37,8 @@ public class CarnageActivity extends Activity {
 	private static final int REQUEST_OPEN_DATA_FOLDER = 4242;
 
 	private CarnageView carnageView;
+	private SettingsMenu settingsMenu;
+	private Settings settings;
 
 	@Override
 	protected void onCreate(Bundle savedInstanceState) {
@@ -58,10 +61,43 @@ public class CarnageActivity extends Activity {
 	}
 
 	private void launchGame() {
-		carnageView = new CarnageView(this);
-		setContentView(carnageView);
+		settings = new Settings(this);
+		carnageView = new CarnageView(this, settings);
+		settingsMenu = new SettingsMenu(this, settings, this);
+		FrameLayout root = new FrameLayout(this);
+		root.setBackgroundColor(Color.BLACK);
+		root.addView(carnageView);
+		root.addView(settingsMenu);
+		setContentView(root);
 		carnageView.requestFocus();
 		getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+	}
+
+	// ---- settings menu ----
+
+	void openSettings() {
+		if (settingsMenu == null || settingsMenu.isOpen()) {
+			return;
+		}
+		carnageView.setMenuOpen(true);
+		settingsMenu.open();
+	}
+
+	@Override
+	public void settingsChanged() {
+		carnageView.applySettings();
+	}
+
+	@Override
+	public void settingsClosed() {
+		carnageView.setMenuOpen(false);
+		carnageView.requestFocus();
+		setImmersive();
+	}
+
+	@Override
+	public void quit() {
+		gameFinished();
 	}
 
 	/** Called from the game thread when the player picks Exit to DOS. */
@@ -246,7 +282,7 @@ public class CarnageActivity extends Activity {
 	protected void onPause() {
 		super.onPause();
 		if (carnageView != null) {
-			carnageView.pause();
+			carnageView.setAppPaused(true);
 		}
 	}
 
@@ -255,7 +291,7 @@ public class CarnageActivity extends Activity {
 		super.onResume();
 		setImmersive();
 		if (carnageView != null) {
-			carnageView.resume();
+			carnageView.setAppPaused(false);
 		}
 	}
 

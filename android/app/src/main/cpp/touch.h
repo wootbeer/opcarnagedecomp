@@ -10,10 +10,11 @@
 struct touch_view
 {
 	int visible, count;
+	float alpha;                       // opacity setting, 1 = Default
 	struct
 	{
 		float x, y, hw, hh, corner;   // centre, half size and corner radius in pixels
-		int pressed;
+		int pressed, show;
 		const char *label;
 		int knob;                      // the d-pad's knob, at knobx/knoby
 		float knobx, knoby, knobr;
@@ -27,6 +28,9 @@ void touch_event(int action, int pointer, float x, float y);  // MotionEvent act
 unsigned touch_buttons(void);
 void touch_set_visible(int visible);
 void touch_snapshot(touch_view *out);
+int touch_menu_requested(void);   // the MENU button was pressed (reading clears it)
+// Settings: size and opacity (1 = Default), mode 0 = Auto, 1 = Always, 2 = Off
+void touch_settings(float scale, float alpha, int mode);
 
 // Render thread, with the GL context current
 void touch_gl_setup(void);

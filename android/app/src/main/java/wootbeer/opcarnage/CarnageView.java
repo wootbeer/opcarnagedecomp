@@ -23,24 +23,25 @@ import android.view.inputmethod.InputMethodManager;
  */
 public class CarnageView extends SurfaceView implements SurfaceHolder.Callback,
 		InputManager.InputDeviceListener {
-	// Gamepad buttons, as sys_pad in src/sys/sys.h
-	private static final int PAD_A = 1, PAD_B = 2, PAD_X = 4, PAD_Y = 8, PAD_L1 = 16, PAD_R1 = 32,
-			PAD_START = 64, PAD_BACK = 128, PAD_UP = 256, PAD_DOWN = 512, PAD_LEFT = 1024,
-			PAD_RIGHT = 2048;
+	// D-pad bits, as sys_pad in src/sys/sys.h (the buttons go through Settings.map)
+	private static final int PAD_UP = 256, PAD_DOWN = 512, PAD_LEFT = 1024, PAD_RIGHT = 2048;
 
 	private final CarnageActivity activity;
 	private final Handler mainHandler = new Handler(Looper.getMainLooper());
 	private final InputManager inputManager;
 	private final InputMethodManager imm;
 	private boolean textInput;
-	private int padButtons, padHat;
-	private boolean padL2, padR2;
+	private final Settings settings;
+	private int padHeld;          // remappable buttons held, bit = index in Settings.BUTTON_KEYS
+	private int padDpad, padHat;
 	private float lx, ly, rx, ry, lt, rt;
 	private boolean padConnected;
+	private boolean appPaused, menuOpen;
 
-	public CarnageView(CarnageActivity activity) {
+	public CarnageView(CarnageActivity activity, Settings settings) {
 		super(activity);
 		this.activity = activity;
+		this.settings = settings;
 		getHolder().addCallback(this);
 		setFocusable(true);
 		setFocusableInTouchMode(true);
@@ -55,14 +56,38 @@ public class CarnageView extends SurfaceView implements SurfaceHolder.Callback,
 		scanForGamepads();
 		nativeStart(activity, this, activity.getFilesDir().getAbsolutePath(),
 				getResources().getDisplayMetrics().density);
+		applySettings();
 	}
 
-	public void pause() {
-		nativePause(true);
+	/** The app went to the background or came back. */
+	public void setAppPaused(boolean paused) {
+		appPaused = paused;
+		nativePause(appPaused || menuOpen);
 	}
 
-	public void resume() {
-		nativePause(false);
+	/** The settings menu opened or closed: the game waits while it's open. */
+	public void setMenuOpen(boolean open) {
+		menuOpen = open;
+		padHeld = padDpad = padHat = 0;
+		lx = ly = rx = ry = lt = rt = 0;
+		sendPad();
+		nativePause(appPaused || menuOpen);
+	}
+
+	public void applySettings() {
+		nativeSettings(settings.display == 1, settings.volume / 100f, settings.touchSize / 100f,
+				settings.touchOpacity / 100f, settings.touchMode);
+	}
+
+	/** Called from the render thread when the touch Menu button is pressed. */
+	@SuppressWarnings("unused")
+	public void openSettings() {
+		mainHandler.post(new Runnable() {
+			@Override
+			public void run() {
+				activity.openSettings();
+			}
+		});
 	}
 
 	// ---- surface ----
@@ -122,23 +147,24 @@ public class CarnageView extends SurfaceView implements SurfaceHolder.Callback,
 				|| (source & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK;
 	}
 
+	private static final int L2 = 6, R2 = 7;   // indexes in Settings.BUTTON_KEYS
+
 	private void sendPad() {
-		nativePad(padConnected, padButtons | padHat, lx, ly, rx, ry,
-				padL2 ? 1f : lt, padR2 ? 1f : rt);
+		// buttons through the remap table; triggers count as the L2 and R2 buttons
+		int held = padHeld;
+		if (lt > 0.5f) held |= 1 << L2;
+		if (rt > 0.5f) held |= 1 << R2;
+		int buttons = padDpad | padHat;
+		for (int i = 0; i < Settings.BUTTON_KEYS.length; i++) {
+			if ((held & (1 << i)) != 0) {
+				buttons |= settings.map[i];
+			}
+		}
+		nativePad(padConnected, buttons, lx, ly, rx, ry, 0, 0);
 	}
 
-	/** A gamepad button, or 0 if this key isn't one. */
-	private static int padButton(int keyCode) {
+	private static int dpadBit(int keyCode) {
 		switch (keyCode) {
-			case KeyEvent.KEYCODE_BUTTON_A: return PAD_A;
-			case KeyEvent.KEYCODE_BUTTON_B: return PAD_B;
-			case KeyEvent.KEYCODE_BACK: return PAD_B;
-			case KeyEvent.KEYCODE_BUTTON_X: return PAD_X;
-			case KeyEvent.KEYCODE_BUTTON_Y: return PAD_Y;
-			case KeyEvent.KEYCODE_BUTTON_L1: return PAD_L1;
-			case KeyEvent.KEYCODE_BUTTON_R1: return PAD_R1;
-			case KeyEvent.KEYCODE_BUTTON_START: return PAD_START;
-			case KeyEvent.KEYCODE_BUTTON_SELECT: return PAD_BACK;
 			case KeyEvent.KEYCODE_DPAD_UP: return PAD_UP;
 			case KeyEvent.KEYCODE_DPAD_DOWN: return PAD_DOWN;
 			case KeyEvent.KEYCODE_DPAD_LEFT: return PAD_LEFT;
@@ -149,16 +175,24 @@ public class CarnageView extends SurfaceView implements SurfaceHolder.Callback,
 
 	private boolean handleKey(int keyCode, KeyEvent event, boolean down) {
 		if (fromGamepad(event.getSource())) {
-			if (keyCode == KeyEvent.KEYCODE_BUTTON_L2 || keyCode == KeyEvent.KEYCODE_BUTTON_R2) {
-				if (keyCode == KeyEvent.KEYCODE_BUTTON_L2) padL2 = down;
-				else padR2 = down;
+			if (keyCode == KeyEvent.KEYCODE_BUTTON_START) {
+				if (down && event.getRepeatCount() == 0) {
+					activity.openSettings();
+				}
+				return true;
+			}
+			int button = Settings.buttonIndex(keyCode == KeyEvent.KEYCODE_BACK
+					? KeyEvent.KEYCODE_BUTTON_B : keyCode);
+			if (button >= 0) {
+				if (down) padHeld |= 1 << button;
+				else padHeld &= ~(1 << button);
 				sendPad();
 				return true;
 			}
-			int bit = padButton(keyCode);
+			int bit = dpadBit(keyCode);
 			if (bit != 0) {
-				if (down) padButtons |= bit;
-				else padButtons &= ~bit;
+				if (down) padDpad |= bit;
+				else padDpad &= ~bit;
 				sendPad();
 				return true;
 			}
@@ -353,6 +387,9 @@ public class CarnageView extends SurfaceView implements SurfaceHolder.Callback,
 	private static native void nativeSurface(Object surface);
 
 	private static native void nativePause(boolean paused);
+
+	private static native void nativeSettings(boolean stretch, float volume, float touchSize,
+											  float touchOpacity, int touchMode);
 
 	private static native boolean nativeKey(int keyCode, boolean down);
 

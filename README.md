@@ -3,7 +3,7 @@ Operation Carnage Decomp
 
 A decompile of Operation Carnage (1996, DOS) and a PC port of it.  
 The decomp builds back to the exact bytes of the original CARNAGE.EXE.  
-The PC port runs that same code on SDL2. Android is planned next.
+The PC and Android ports run that same code.
 
 This is an unofficial fan project. No game data is included.  
 You will need the game files from a licensed copy in order to play it.
@@ -13,6 +13,7 @@ Download
 Get the latest build from [Releases](https://github.com/wootbeer/opcarnagedecomp/releases).
 - Windows: unzip and run carnage.exe. Nothing else to install.
 - Linux: extract and run `carnage`. Works on most distros from the last few years and the Steam Deck.
+- Android: install the APK for your device, arm64-v8a for most phones and handhelds. Works with Obtainium.
 
 Game Files
 ----------
@@ -58,12 +59,20 @@ Gamepad:
 
 Android
 -------
-Work in progress. Open the `android` folder in Android Studio and press Run.  
-On first launch it asks for the folder with your game files and copies them into the app.
+On first launch pick the folder with your game files. They get copied into the app.  
+Needs Android 5.0 or newer.
 
-Gamepad, keyboard and touch controls all work.  
 Touch controls show when you touch the screen and hide when you use a gamepad or keyboard.  
 The keyboard pops up for the password and high score name. Tap the screen to bring it back if you close it.
+
+Start on a gamepad, or MENU on the touch controls, opens the settings:
+- Display: Default (4:3) or Stretch
+- Volume
+- Touch controls: Auto, Always or Off (Off leaves just the MENU button)
+- Touch size and opacity
+- Remap Gamepad
+
+Gamepad on Android is the same as above, except Start opens the settings.
 
 Building
 --------
@@ -76,7 +85,10 @@ cmake --build build --config Release
 
 Tested with GCC on Linux and MinGW for Windows. Visual Studio should work too, open the folder and build `carnage`.
 
-`tools/release.sh` makes the release zips. The Linux one is built on Ubuntu 20.04 so it runs on older systems too.  
+Android: open the `android` folder in Android Studio and press Run.  
+For a release build copy `android/keystore.properties.example` to `keystore.properties`, fill it in, then `gradlew assembleRelease`.
+
+`tools/release.sh` makes the PC release zips. The Linux one is built on Ubuntu 20.04 so it runs on older systems too.  
 SDL2 and the C++ runtime are built into the program on both, so there are no extra files or runtimes to install.
 
 Layout

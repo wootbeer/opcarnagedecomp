@@ -1,8 +1,8 @@
 // touch.cpp -- on-screen touch controls: a d-pad on the left, Fire, Bomb and
-// Weapon on the right, Esc and Pause at the top. They press the same virtual
-// gamepad buttons as a real gamepad, so menus and Y/N questions work too.
-// They show when the screen is touched and hide when a gamepad or keyboard
-// is used.
+// Weapon on the right, Esc, Pause and Menu (the settings) at the top. They
+// press the same virtual gamepad buttons as a real gamepad, so menus and Y/N
+// questions work too. In Auto mode they show when the screen is touched and
+// hide when a gamepad or keyboard is used; Off leaves only Menu.
 
 #include "touch.h"
 #include "sys.h"
@@ -10,7 +10,7 @@
 #include <GLES2/gl2.h>
 #include <math.h>
 
-enum { C_DPAD, C_FIRE, C_BOMB, C_WEAPON, C_ESC, C_PAUSE, NCONTROLS };
+enum { C_DPAD, C_FIRE, C_BOMB, C_WEAPON, C_ESC, C_PAUSE, C_MENU, NCONTROLS };
 
 struct control
 {
@@ -25,19 +25,37 @@ static unsigned pointer_dir[10];    // d-pad directions held by that pointer
 static int visible, laid_out;
 static int layout_w, layout_h;
 static float textscale = 1;
+static float size_setting = 1, alpha_setting = 1;
+static int mode_setting;           // 0 Auto, 1 Always, 2 Off
+static int menu_request;
+
+void touch_settings(float scale, float alpha, int mode)
+{
+	size_setting = scale;
+	alpha_setting = alpha;
+	mode_setting = mode;
+	laid_out = laid_out ? 2 : 0;   // lay out again at the new size
+}
+
+int touch_menu_requested(void)
+{
+	int r = menu_request;
+	menu_request = 0;
+	return r;
+}
 
 // ---- layout ----------------------------------------------------------------
 
 void touch_layout(int w, int h, float density)
 {
-	if (w == layout_w && h == layout_h && laid_out) return;
+	if (w == layout_w && h == layout_h && laid_out == 1) return;
 	layout_w = w;
 	layout_h = h;
 	if (!laid_out)
 		for (int i = 0; i < 10; i++) pointer_on[i] = -1;
 	laid_out = 1;
 
-	float d = density > 0 ? density : 1;
+	float d = (density > 0 ? density : 1) * size_setting;
 #define DP(v) ((v) * d)
 	controls[C_DPAD] = { DP(100), h - DP(100), DP(72), DP(72), DP(72), 0, "" };
 	controls[C_FIRE] = { w - DP(96), h - DP(104), DP(46), DP(46), DP(46), SYS_PAD_A, "FIRE" };
@@ -45,6 +63,7 @@ void touch_layout(int w, int h, float density)
 	controls[C_WEAPON] = { w - DP(148), h - DP(214), DP(34), DP(34), DP(34), SYS_PAD_Y, "WPN" };
 	controls[C_ESC] = { DP(56), DP(36), DP(40), DP(20), DP(10), SYS_PAD_B, "ESC" };
 	controls[C_PAUSE] = { w - DP(56), DP(36), DP(40), DP(20), DP(10), SYS_PAD_BACK, "PAUSE" };
+	controls[C_MENU] = { w - DP(56), DP(88), DP(40), DP(20), DP(10), 0, "MENU" };
 #undef DP
 
 	// keep everything on screen
@@ -66,9 +85,10 @@ static int hit(float x, float y)
 {
 	const control *p = &controls[C_DPAD];
 	float dx = x - p->x, dy = y - p->y;
-	if (dx * dx + dy * dy < p->hw * p->hw * 2.0f) return C_DPAD;
+	if (mode_setting != 2 && dx * dx + dy * dy < p->hw * p->hw * 2.0f) return C_DPAD;
 	for (int i = C_FIRE; i < NCONTROLS; i++)
 	{
+		if (mode_setting == 2 && i != C_MENU) continue;
 		const control *c = &controls[i];
 		float pad = c->hh * 0.25f;   // a little slack around each button
 		dx = fabsf(x - c->x);
@@ -105,6 +125,7 @@ void touch_event(int action, int pointer, float x, float y)
 	case 5:   // ACTION_POINTER_DOWN
 		visible = 1;
 		pointer_on[pointer] = hit(x, y);
+		if (pointer_on[pointer] == C_MENU) menu_request = 1;
 		pointer_dir[pointer] = pointer_on[pointer] == C_DPAD ? dpad_dir(x, y) : 0;
 		break;
 	case 2:   // ACTION_MOVE
@@ -113,7 +134,7 @@ void touch_event(int action, int pointer, float x, float y)
 		{
 			// slide from one button to another
 			int now = hit(x, y);
-			if (now != C_DPAD && now != -1) pointer_on[pointer] = now;
+			if (now != C_DPAD && now != C_MENU && now != -1 && pointer_on[pointer] != C_MENU) pointer_on[pointer] = now;
 		}
 		break;
 	case 1:   // ACTION_UP
@@ -144,10 +165,17 @@ void touch_set_visible(int v)
 	visible = v;
 }
 
+static int shown(int i)
+{
+	if (mode_setting == 2) return i == C_MENU;
+	return mode_setting == 1 || visible;
+}
+
 void touch_snapshot(touch_view *out)
 {
-	out->visible = visible && laid_out;
+	out->visible = laid_out != 0;
 	out->count = NCONTROLS;
+	out->alpha = alpha_setting;
 	out->textscale = textscale;
 	unsigned held = touch_buttons();
 	unsigned dirs = 0;
@@ -162,6 +190,7 @@ void touch_snapshot(touch_view *out)
 		out->shape[i].hh = c->hh;
 		out->shape[i].corner = c->corner;
 		out->shape[i].label = c->label;
+		out->shape[i].show = shown(i);
 		out->shape[i].pressed = i == C_DPAD ? dirs != 0 : (held & c->bit) != 0;
 		out->shape[i].knob = i == C_DPAD;
 		float kx = (dirs & SYS_PAD_LEFT) ? -1.0f : (dirs & SYS_PAD_RIGHT) ? 1.0f : 0.0f;
@@ -314,15 +343,17 @@ void touch_draw(const touch_view *v, int w, int h)
 
 	glUseProgram(shape_prog);
 	glUniform2f(s_screen, (GLfloat)w, (GLfloat)h);
+	float a = v->alpha;
 	for (int i = 0; i < v->count; i++)
 	{
 		const auto &s = v->shape[i];
+		if (!s.show) continue;
 		if (s.knob)
 		{
-			shape(s.x, s.y, s.hw, s.hh, s.corner, 0.10f);
-			shape(s.knobx, s.knoby, s.knobr, s.knobr, s.knobr, s.pressed ? 0.35f : 0.22f);
+			shape(s.x, s.y, s.hw, s.hh, s.corner, 0.10f * a);
+			shape(s.knobx, s.knoby, s.knobr, s.knobr, s.knobr, (s.pressed ? 0.35f : 0.22f) * a);
 		}
-		else shape(s.x, s.y, s.hw, s.hh, s.corner, s.pressed ? 0.35f : 0.15f);
+		else shape(s.x, s.y, s.hw, s.hh, s.corner, (s.pressed ? 0.35f : 0.15f) * a);
 	}
 
 	glUseProgram(text_prog);
@@ -330,8 +361,8 @@ void touch_draw(const touch_view *v, int w, int h)
 	glActiveTexture(GL_TEXTURE0);
 	glBindTexture(GL_TEXTURE_2D, font_tex);
 	for (int i = 0; i < v->count; i++)
-		if (v->shape[i].label[0])
-			text(v->shape[i].label, v->shape[i].x, v->shape[i].y, v->textscale, 0.6f);
+		if (v->shape[i].show && v->shape[i].label[0])
+			text(v->shape[i].label, v->shape[i].x, v->shape[i].y, v->textscale, fminf(0.6f * a, 1.0f));
 
 	glDisableVertexAttribArray(1);
 	glDisable(GL_BLEND);

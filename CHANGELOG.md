@@ -1,6 +1,15 @@
 Changelog
 =========
 
+0.2.0
+-----
+- Android version. Same game code as the PC version
+- Touch controls, shown when you touch the screen and hidden when you use a gamepad or keyboard
+- Gamepad and keyboard support on Android
+- On-screen keyboard for the password and high score name
+- Settings menu on Android: display, volume, touch controls, touch size and opacity, remap gamepad
+- Game and sound pause when the app is in the background
+
 0.1.0
 -----
 - Decomp finished. All 179 functions and the data match the original exe byte for byte

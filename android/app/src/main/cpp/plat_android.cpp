@@ -53,6 +53,7 @@ static pthread_mutex_t audio_mutex;
 static void (*audio_fill)(short *out, int n);
 static short buffers[NBUFFERS][BUFSAMPLES];
 static int nextbuffer;
+static volatile float volume = 1.0f;
 
 static SLObjectItf engine_obj, mix_obj, player_obj;
 static SLEngineItf engine;
@@ -66,6 +67,9 @@ static void queue_buffer(void)
 	pthread_mutex_lock(&audio_mutex);
 	audio_fill(b, BUFSAMPLES);
 	pthread_mutex_unlock(&audio_mutex);
+	float v = volume;
+	if (v < 1.0f)
+		for (int i = 0; i < BUFSAMPLES; i++) b[i] = (short)(b[i] * v);
 	(*queue)->Enqueue(queue, b, sizeof buffers[0]);
 }
 
@@ -138,4 +142,9 @@ void plat_audio_unlock(void)
 void plat_audio_pause(int paused)
 {
 	if (play) (*play)->SetPlayState(play, paused ? SL_PLAYSTATE_PAUSED : SL_PLAYSTATE_PLAYING);
+}
+
+void plat_audio_volume(float v)
+{
+	volume = v < 0 ? 0 : v > 1 ? 1 : v;
 }

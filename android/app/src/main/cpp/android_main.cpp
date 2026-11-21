@@ -25,6 +25,7 @@ int carnage_main(int argc, char *argv[]);
 static JavaVM *jvm;
 static jobject activity, view;
 static float density = 1;
+static volatile int stretch;   // Display: 0 Default (4:3), 1 Stretch
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static int started;
 
@@ -244,10 +245,13 @@ static void draw(void)
 	glClearColor(0, 0, 0, 1);
 	glClear(GL_COLOR_BUFFER_BIT);
 
-	// the picture is 4:3, centred
+	// the picture is 4:3 and centred, or fills the screen with Stretch
 	int vw = w, vh = h;
-	if (w * 3 > h * 4) vw = h * 4 / 3;
-	else vh = w * 3 / 4;
+	if (!stretch)
+	{
+		if (w * 3 > h * 4) vw = h * 4 / 3;
+		else vh = w * 3 / 4;
+	}
 	glViewport((w - vw) / 2, (h - vh) / 2, vw, vh);
 
 	int tw, th;
@@ -317,6 +321,15 @@ static void typing_update(int *queue, int *n)
 	}
 }
 
+// Call a no-argument method on the view
+static void call_view(JNIEnv *env, const char *name)
+{
+	jclass c = env->GetObjectClass(view);
+	jmethodID m = env->GetMethodID(c, name, "()V");
+	if (m) env->CallVoidMethod(view, m);
+	env->DeleteLocalRef(c);
+}
+
 // Ask the Java side to show or hide the keyboard
 static void show_keyboard(JNIEnv *env, int on)
 {
@@ -380,6 +393,7 @@ static void renderthread(void)
 		unsigned touched = sys_textinput ? 0 : touch_buttons();
 		touch_view tv;
 		touch_snapshot(&tv);
+		int open_menu = touch_menu_requested();
 		if (sys_textinput) tv.visible = 0;
 		pthread_mutex_unlock(&lock);
 
@@ -388,6 +402,8 @@ static void renderthread(void)
 		if (!havepad) memset(&pad, 0, sizeof pad);
 		pad.buttons |= touched;
 		sys_pad_update(havepad || touched ? &pad : NULL);
+
+		if (open_menu && env) call_view(env, "openSettings");
 
 		if (sys_textinput != keyboard_shown && env)
 		{
@@ -547,6 +563,16 @@ JNIEXPORT void JNICALL Java_wootbeer_opcarnage_CarnageView_nativeType(JNIEnv *en
 {
 	pthread_mutex_lock(&lock);
 	if (ntyped < 64) typequeue[ntyped++] = ch;
+	pthread_mutex_unlock(&lock);
+}
+
+JNIEXPORT void JNICALL Java_wootbeer_opcarnage_CarnageView_nativeSettings(JNIEnv *env, jclass c,
+	jboolean stretch_on, jfloat volume, jfloat touchsize, jfloat touchalpha, jint touchmode)
+{
+	stretch = stretch_on;
+	plat_audio_volume(volume);
+	pthread_mutex_lock(&lock);
+	touch_settings(touchsize, touchalpha, touchmode);
 	pthread_mutex_unlock(&lock);
 }
 

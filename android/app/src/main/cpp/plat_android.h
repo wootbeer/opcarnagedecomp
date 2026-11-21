@@ -4,5 +4,6 @@
 #define CARNAGE_PLAT_ANDROID_H
 
 void plat_audio_pause(int paused);
+void plat_audio_volume(float volume);   // 0..1
 
 #endif
