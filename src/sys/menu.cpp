@@ -1,0 +1,346 @@
+// menu.cpp -- see menu.h.
+
+#include "gl_api.h"
+#include "menu.h"
+#include "draw2d.h"
+#include "plat.h"
+#include "sys.h"
+#include "settings.h"
+#include <stdio.h>
+#include <math.h>
+
+enum { PAGE_MAIN, PAGE_REMAP };
+
+struct item
+{
+	const char *label;
+	int *value;              // choice rows: the setting, NULL for actions
+	const char *const *names; // choice names, or NULL for numbers
+	int count, step, first;  // number choices: count values from first by step
+	int action;              // what an action row does
+	int disabled;
+};
+
+enum { DO_RESUME = 1, DO_REMAP, DO_QUIT, DO_RESET, DO_BACK };
+
+static int open_state, page, selected;
+static int changed, quit;
+static item items[24];
+static int nitems;
+
+static const char *const display_names[] = { "Default", "Stretch", "Integer" };
+static const char *const onoff_names[] = { "Off", "On" };
+static const char *const touch_names[] = { "Auto", "Always", "Off" };
+static const char *const action_names[] = { "None", "Fire", "Esc", "Bomb", "Weapon", "Pause" };
+static const char *const button_names[] = { "A", "B", "X", "Y", "L1", "R1", "L2", "R2", "L3", "R3", "Select" };
+static const char *const start_names[] = { "Menu" };
+static int dummy_start;
+
+static item *add(const char *label)
+{
+	item *it = &items[nitems++];
+	memset(it, 0, sizeof *it);
+	it->label = label;
+	return it;
+}
+
+static void action(const char *label, int what)
+{
+	add(label)->action = what;
+}
+
+static void choice(const char *label, int *value, const char *const *names, int count)
+{
+	item *it = add(label);
+	it->value = value;
+	it->names = names;
+	it->count = count;
+}
+
+static void number(const char *label, int *value, int first, int step, int count)
+{
+	item *it = add(label);
+	it->value = value;
+	it->first = first;
+	it->step = step;
+	it->count = count;
+}
+
+static void build(void)
+{
+	nitems = 0;
+	if (page == PAGE_MAIN)
+	{
+		action("Resume", DO_RESUME);
+		choice("Display", &settings.display, display_names, DISPLAY_COUNT);
+#ifndef __ANDROID__
+		choice("Full screen", &settings.fullscreen, onoff_names, 2);
+#endif
+		number("Volume", &settings.volume, 0, 10, 11);
+#ifdef __ANDROID__
+		choice("Touch controls", &settings.touch_mode, touch_names, TOUCH_COUNT);
+		number("Touch size", &settings.touch_size, 50, 10, 16);
+		number("Touch opacity", &settings.touch_opacity, 25, 25, 8);
+#endif
+		action("Remap Gamepad", DO_REMAP);
+		action("Quit", DO_QUIT);
+	}
+	else
+	{
+		for (int i = 0; i < PAD_NREMAP; i++)
+			choice(button_names[i], &settings.map[i], action_names, ACT_COUNT);
+		item *start = add("Start");
+		start->value = &dummy_start;
+		start->names = start_names;
+		start->count = 1;
+		start->disabled = 1;
+		action("Reset to Default", DO_RESET);
+		action("Back", DO_BACK);
+	}
+	(void)onoff_names;
+	(void)touch_names;
+}
+
+// the index of a number row's current value
+static int number_index(const item *it)
+{
+	int i = (*it->value - it->first + it->step / 2) / it->step;
+	return i < 0 ? 0 : i >= it->count ? it->count - 1 : i;
+}
+
+static void value_text(const item *it, char *out, size_t size)
+{
+	if (it->names) snprintf(out, size, "%s", it->names[*it->value]);
+	else snprintf(out, size, "%d%%", it->first + number_index(it) * it->step);
+}
+
+int menu_is_open(void) { return open_state; }
+
+void menu_open(void)
+{
+	open_state = 1;
+	page = PAGE_MAIN;
+	selected = 0;
+	build();
+}
+
+void menu_close(void)
+{
+	open_state = 0;
+}
+
+int menu_changed(void)
+{
+	int c = changed;
+	changed = 0;
+	return c;
+}
+
+int menu_quit(void)
+{
+	int q = quit;
+	quit = 0;
+	return q;
+}
+
+static void set_page(int p)
+{
+	page = p;
+	selected = 0;
+	build();
+}
+
+static void adjust(item *it, int by)
+{
+	if (!it->value || it->disabled) return;
+	if (it->names) *it->value = (*it->value + by + it->count) % it->count;
+	else
+	{
+		int i = number_index(it) + by;
+		if (i < 0 || i >= it->count) return;   // numbers stop at the ends
+		*it->value = it->first + i * it->step;
+	}
+	changed = 1;
+	settings_save();
+}
+
+static void activate(item *it)
+{
+	if (it->disabled) return;
+	if (it->value) { adjust(it, 1); return; }
+	switch (it->action)
+	{
+	case DO_RESUME: menu_close(); break;
+	case DO_REMAP: set_page(PAGE_REMAP); break;
+	case DO_QUIT: quit = 1; break;
+	case DO_RESET:
+		for (int i = 0; i < PAD_NREMAP; i++) settings.map[i] = default_map[i];
+		changed = 1;
+		settings_save();
+		break;
+	case DO_BACK: set_page(PAGE_MAIN); break;
+	}
+}
+
+static void move(int by)
+{
+	for (int n = 0; n < nitems; n++)
+	{
+		selected = (selected + by + nitems) % nitems;
+		if (!items[selected].disabled) break;
+	}
+}
+
+void menu_key(int key)
+{
+	if (!open_state) return;
+	switch (key)
+	{
+	case MENU_UP: move(-1); break;
+	case MENU_DOWN: move(1); break;
+	case MENU_LEFT: adjust(&items[selected], -1); break;
+	case MENU_RIGHT: adjust(&items[selected], 1); break;
+	case MENU_OK: activate(&items[selected]); break;
+	case MENU_BACK:
+		if (page != PAGE_MAIN) set_page(PAGE_MAIN);
+		else menu_close();
+		break;
+	case MENU_CLOSE: menu_close(); break;
+	}
+}
+
+// ---- gamepad: presses, and held directions repeating ----
+
+void menu_pad(unsigned buttons, float lx, float ly)
+{
+	static unsigned last = ~0u;   // ignore whatever is held when the menu opens
+	static int held_dir = -1;
+	static uint64_t next_repeat;
+
+	if (!open_state) { last = ~0u; held_dir = -1; return; }
+	unsigned b = buttons;
+	if (ly < -0.5f) b |= PAD_BIT(PAD_UP);
+	if (ly > 0.5f) b |= PAD_BIT(PAD_DOWN);
+	if (lx < -0.5f) b |= PAD_BIT(PAD_LEFT);
+	if (lx > 0.5f) b |= PAD_BIT(PAD_RIGHT);
+	if (last == ~0u) last = b;
+	unsigned pressed = b & ~last;
+	last = b;
+
+	if (pressed & PAD_BIT(PAD_A)) menu_key(MENU_OK);
+	if (pressed & PAD_BIT(PAD_B)) menu_key(MENU_BACK);
+	if (pressed & PAD_BIT(PAD_START)) menu_key(MENU_CLOSE);
+
+	static const int dirs[4][2] = { { PAD_UP, MENU_UP }, { PAD_DOWN, MENU_DOWN },
+		{ PAD_LEFT, MENU_LEFT }, { PAD_RIGHT, MENU_RIGHT } };
+	uint64_t now = plat_ticks_us();
+	int dir = -1;
+	for (int i = 0; i < 4; i++)
+		if (b & PAD_BIT(dirs[i][0])) { dir = i; break; }
+	if (dir < 0) held_dir = -1;
+	else if (dir != held_dir)
+	{
+		held_dir = dir;
+		next_repeat = now + 400000;
+		menu_key(dirs[dir][1]);
+	}
+	else if (now >= next_repeat)
+	{
+		next_repeat = now + 120000;
+		menu_key(dirs[dir][1]);
+	}
+}
+
+// ---- layout, drawing and touch ----
+
+struct layout
+{
+	float scale, x0, x1, top, row_h;
+};
+
+static layout get_layout(int w, int h)
+{
+	layout l;
+	l.scale = floorf(h / 360.0f);
+	if (l.scale < 1) l.scale = 1;
+	// rows close up a little, or the text gets smaller, so a long page fits
+	float avail = h * 0.94f / (nitems + 2.5f);
+	for (;;)
+	{
+		l.row_h = 16 * l.scale * 1.6f;
+		if (l.row_h > avail) l.row_h = avail;
+		if (l.row_h >= 16 * l.scale * 1.15f || l.scale <= 1) break;
+		l.scale--;
+	}
+	float width = 34 * 8 * l.scale;
+	if (width > w * 0.95f) width = w * 0.95f;
+	l.x0 = (w - width) / 2;
+	l.x1 = l.x0 + width;
+	float height = (nitems + 2) * l.row_h;
+	l.top = (h - height) / 2 + 2 * l.row_h;
+	if (l.top < 2 * l.row_h) l.top = 2 * l.row_h;
+	return l;
+}
+
+static int last_w = 1280, last_h = 720;
+
+void menu_draw(int w, int h)
+{
+	if (!open_state) return;
+	last_w = w;
+	last_h = h;
+	layout l = get_layout(w, h);
+	draw2d_begin(w, h);
+	draw2d_box(w / 2.0f, h / 2.0f, w / 2.0f + 2, h / 2.0f + 2, 0, 0, 0, 0, 0.6f);
+	// the panel, from the title to the last row
+	float ptop = l.top - 2.2f * l.row_h, pbottom = l.top + (nitems + 0.4f) * l.row_h;
+	draw2d_box((l.x0 + l.x1) / 2, (ptop + pbottom) / 2, (l.x1 - l.x0) / 2 + 8 * l.scale,
+		(pbottom - ptop) / 2, 8 * l.scale, 0.05f, 0.05f, 0.07f, 0.85f);
+	draw2d_text(page == PAGE_MAIN ? "SETTINGS" : "REMAP GAMEPAD", w / 2.0f, l.top - 1.3f * l.row_h,
+		l.scale + 1, 0, 1, 0.85f, 0.4f, 1);
+	float pad = 8 * l.scale;
+	for (int i = 0; i < nitems; i++)
+	{
+		const item *it = &items[i];
+		float y = l.top + (i + 0.5f) * l.row_h;
+		if (i == selected)
+			draw2d_box((l.x0 + l.x1) / 2, y, (l.x1 - l.x0) / 2, l.row_h / 2 - 1, 4 * l.scale, 1, 1, 1, 0.18f);
+		float c = it->disabled ? 0.5f : 1;
+		if (it->value)
+		{
+			char v[32], shown[48];
+			value_text(it, v, sizeof v);
+			snprintf(shown, sizeof shown, it->disabled ? "%s" : "< %s >", v);
+			draw2d_text(it->label, l.x0 + pad, y, l.scale, -1, c, c, c, 1);
+			draw2d_text(shown, l.x1 - pad, y, l.scale, 1, c, c * 0.9f, c * 0.6f, 1);
+		}
+		else draw2d_text(it->label, (l.x0 + l.x1) / 2, y, l.scale, 0, c, c, c, 1);
+	}
+	draw2d_end();
+}
+
+void menu_touch(int action, float x, float y)
+{
+	static int down_row = -1;
+	if (!open_state) return;
+	layout l = get_layout(last_w, last_h);
+	int row = -1;
+	if (x >= l.x0 && x <= l.x1 && y >= l.top) row = (int)((y - l.top) / l.row_h);
+	if (row >= nitems) row = -1;
+	if (action == 0)
+	{
+		down_row = row;
+		if (row >= 0 && !items[row].disabled) selected = row;
+	}
+	else if (action == 1)
+	{
+		if (row >= 0 && row == down_row && !items[row].disabled)
+		{
+			item *it = &items[row];
+			// on a choice, the left half of the value steps back
+			if (it->value && x < l.x1 - (l.x1 - l.x0) / 4) adjust(it, x > (l.x0 + l.x1) / 2 ? -1 : 1);
+			else activate(it);
+		}
+		down_row = -1;
+	}
+}

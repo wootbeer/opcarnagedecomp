@@ -1,5 +1,5 @@
-// touch.h -- on-screen touch controls. They work as a virtual gamepad: the
-// buttons they hold are merged with a real gamepad's (sys_pad buttons).
+// touch.h -- on-screen touch controls. They hold the same actions as the
+// gamepad buttons (ACT_BIT, SYS_MOVE_* in sys.h).
 
 #ifndef CARNAGE_TOUCH_H
 #define CARNAGE_TOUCH_H
@@ -33,7 +33,6 @@ int touch_menu_requested(void);   // the MENU button was pressed (reading clears
 void touch_settings(float scale, float alpha, int mode);
 
 // Render thread, with the GL context current
-void touch_gl_setup(void);
 void touch_draw(const touch_view *v, int w, int h);
 
 #endif

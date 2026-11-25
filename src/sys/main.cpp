@@ -1,9 +1,15 @@
-// main.cpp -- the SDL2 shell. The decompiled game runs on its own thread,
-// exactly as the DOS program did; this thread plays the part of the PC:
-// it shows VGA memory through the palette, turns key presses into scan
-// codes for the keyboard interrupt, and maps gamepads onto keys.
+// main.cpp -- the PC shell on SDL2 and OpenGL. The decompiled game runs on its
+// own thread, exactly as the DOS program did; this thread plays the part of
+// the PC: it shows VGA memory through the palette (render.cpp), turns key
+// presses into scan codes for the keyboard interrupt, and maps gamepads onto
+// keys. It also runs the port's settings menu (menu.cpp).
 
+#include "gl_api.h"
 #include "sys.h"
+#include "settings.h"
+#include "render.h"
+#include "menu.h"
+#include "plat.h"
 #include "CARNAGE.H"
 #include <SDL.h>
 #include <stdio.h>
@@ -11,20 +17,8 @@
 int carnage_main(int argc, char *argv[]);
 
 static SDL_Window *window;
-static SDL_Renderer *renderer;
-static SDL_Texture *screen, *scaled;
+static SDL_GLContext glcontext;
 static volatile int game_finished;
-
-static SDL_Texture *textscreen;
-
-static void draw_text(void)
-{
-	void *pixels;
-	int pitch;
-	if (SDL_LockTexture(textscreen, NULL, &pixels, &pitch) != 0) return;
-	sys_draw_text((uint32_t *)pixels, pitch / 4, SYS_ARGB);
-	SDL_UnlockTexture(textscreen);
-}
 
 // ---- keyboard: SDL scancodes to PC set 1 (E0-prefixed keys + 0x100) -----
 
@@ -94,6 +88,7 @@ static int pc_scancode(SDL_Scancode s)
 	}
 }
 
+
 // ---- gamepads: mapped onto the game's keys by sys_pad_update ------------
 
 static SDL_GameController *pad;
@@ -103,108 +98,132 @@ static float axis(SDL_GameControllerAxis a)
 	return SDL_GameControllerGetAxis(pad, a) / 32768.0f;
 }
 
-static void pad_update(void)
+static void read_pad(sys_pad *p)
 {
-	if (!pad) { sys_pad_update(NULL); return; }
-	static const struct { SDL_GameControllerButton b; unsigned bit; } map[] = {
-		{ SDL_CONTROLLER_BUTTON_A, SYS_PAD_A }, { SDL_CONTROLLER_BUTTON_B, SYS_PAD_B },
-		{ SDL_CONTROLLER_BUTTON_X, SYS_PAD_X }, { SDL_CONTROLLER_BUTTON_Y, SYS_PAD_Y },
-		{ SDL_CONTROLLER_BUTTON_LEFTSHOULDER, SYS_PAD_L1 }, { SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, SYS_PAD_R1 },
-		{ SDL_CONTROLLER_BUTTON_START, SYS_PAD_START }, { SDL_CONTROLLER_BUTTON_BACK, SYS_PAD_BACK },
-		{ SDL_CONTROLLER_BUTTON_DPAD_UP, SYS_PAD_UP }, { SDL_CONTROLLER_BUTTON_DPAD_DOWN, SYS_PAD_DOWN },
-		{ SDL_CONTROLLER_BUTTON_DPAD_LEFT, SYS_PAD_LEFT }, { SDL_CONTROLLER_BUTTON_DPAD_RIGHT, SYS_PAD_RIGHT } };
-	sys_pad p;
-	p.buttons = 0;
+	static const struct { SDL_GameControllerButton b; int pad; } map[] = {
+		{ SDL_CONTROLLER_BUTTON_A, PAD_A }, { SDL_CONTROLLER_BUTTON_B, PAD_B },
+		{ SDL_CONTROLLER_BUTTON_X, PAD_X }, { SDL_CONTROLLER_BUTTON_Y, PAD_Y },
+		{ SDL_CONTROLLER_BUTTON_LEFTSHOULDER, PAD_L1 }, { SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, PAD_R1 },
+		{ SDL_CONTROLLER_BUTTON_LEFTSTICK, PAD_L3 }, { SDL_CONTROLLER_BUTTON_RIGHTSTICK, PAD_R3 },
+		{ SDL_CONTROLLER_BUTTON_BACK, PAD_SELECT }, { SDL_CONTROLLER_BUTTON_START, PAD_START },
+		{ SDL_CONTROLLER_BUTTON_DPAD_UP, PAD_UP }, { SDL_CONTROLLER_BUTTON_DPAD_DOWN, PAD_DOWN },
+		{ SDL_CONTROLLER_BUTTON_DPAD_LEFT, PAD_LEFT }, { SDL_CONTROLLER_BUTTON_DPAD_RIGHT, PAD_RIGHT } };
+	memset(p, 0, sizeof *p);
+	if (!pad) return;
 	for (unsigned i = 0; i < sizeof map / sizeof map[0]; i++)
-		if (SDL_GameControllerGetButton(pad, map[i].b)) p.buttons |= map[i].bit;
-	p.lx = axis(SDL_CONTROLLER_AXIS_LEFTX);
-	p.ly = axis(SDL_CONTROLLER_AXIS_LEFTY);
-	p.rx = axis(SDL_CONTROLLER_AXIS_RIGHTX);
-	p.ry = axis(SDL_CONTROLLER_AXIS_RIGHTY);
-	p.lt = axis(SDL_CONTROLLER_AXIS_TRIGGERLEFT);
-	p.rt = axis(SDL_CONTROLLER_AXIS_TRIGGERRIGHT);
-	sys_pad_update(&p);
+		if (SDL_GameControllerGetButton(pad, map[i].b)) p->buttons |= PAD_BIT(map[i].pad);
+	p->lx = axis(SDL_CONTROLLER_AXIS_LEFTX);
+	p->ly = axis(SDL_CONTROLLER_AXIS_LEFTY);
+	p->rx = axis(SDL_CONTROLLER_AXIS_RIGHTX);
+	p->ry = axis(SDL_CONTROLLER_AXIS_RIGHTY);
+	p->lt = axis(SDL_CONTROLLER_AXIS_TRIGGERLEFT);
+	p->rt = axis(SDL_CONTROLLER_AXIS_TRIGGERRIGHT);
 }
 
-// ---- display -------------------------------------------------------------
+// ---- menu ------------------------------------------------------------------
 
-static void present(void)
+static int fullscreen_now = -1;
+
+static void apply_settings(void)
 {
-	void *pixels;
-	int pitch;
-	if (SDL_LockTexture(screen, NULL, &pixels, &pitch) == 0)
+	if (settings.fullscreen != fullscreen_now)
 	{
-		if (sys_videomode == 0x13) sys_draw_graphics((uint32_t *)pixels, pitch / 4, SYS_ARGB);
-		SDL_UnlockTexture(screen);
+		fullscreen_now = settings.fullscreen;
+		SDL_SetWindowFullscreen(window, fullscreen_now ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
 	}
+	SDL_ShowCursor(fullscreen_now && !menu_is_open() ? SDL_DISABLE : SDL_ENABLE);
+}
 
-	// 320x200 -> 4x nearest, then filtered to a 4:3 picture in the window
-	SDL_SetRenderTarget(renderer, scaled);
-	if (sys_videomode == 0x13) SDL_RenderCopy(renderer, screen, NULL, NULL);
-	else { draw_text(); SDL_RenderCopy(renderer, textscreen, NULL, NULL); }
-	SDL_SetRenderTarget(renderer, NULL);
-	SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
-	SDL_RenderClear(renderer);
-	int w, h;
-	SDL_GetRendererOutputSize(renderer, &w, &h);
-	SDL_Rect dst;
-	if (w * 3 > h * 4) { dst.h = h; dst.w = h * 4 / 3; }
-	else { dst.w = w; dst.h = w * 3 / 4; }
-	dst.x = (w - dst.w) / 2;
-	dst.y = (h - dst.h) / 2;
-	SDL_RenderCopy(renderer, scaled, NULL, &dst);
-	SDL_RenderPresent(renderer);
+static void set_menu(int open)
+{
+	if (open) menu_open();
+	else menu_close();
+}
+
+// the game waits while the menu is open
+static void update_hold(void)
+{
+	static int held = -1;
+	int hold = menu_is_open();
+	if (hold != held)
+	{
+		held = hold;
+		sys_hold = hold;
+		plat_audio_pause(hold);
+		apply_settings();
+	}
+}
+
+static int menu_key_for(SDL_Scancode s)
+{
+	switch (s)
+	{
+	case SDL_SCANCODE_UP: return MENU_UP;
+	case SDL_SCANCODE_DOWN: return MENU_DOWN;
+	case SDL_SCANCODE_LEFT: return MENU_LEFT;
+	case SDL_SCANCODE_RIGHT: return MENU_RIGHT;
+	case SDL_SCANCODE_RETURN: case SDL_SCANCODE_KP_ENTER: case SDL_SCANCODE_SPACE: return MENU_OK;
+	case SDL_SCANCODE_ESCAPE: case SDL_SCANCODE_BACKSPACE: return MENU_BACK;
+	case SDL_SCANCODE_F10: return MENU_CLOSE;
+	default: return -1;
+	}
 }
 
 // ---- test hooks (environment variables, for automated runs) -------------
 //
 // CARNAGE_SCRIPT  "ms:index:d|u ..."  press (d) / release (u) keybstatus index
 //                 (hex, E0 keys +80) at a time after start
-// CARNAGE_SHOTS   "ms ms ..."  save the screen as shot-<ms>.bmp
+// CARNAGE_SHOTS   "ms ms ..."  save the game screen as shot-<ms>.bmp
+// CARNAGE_WINSHOTS "ms ms ..." save the whole window as win-<ms>.bmp
+// CARNAGE_MENU    "ms:key ..."  menu keys at a time (o open, u d l r, k ok, b back)
 // CARNAGE_QUIT    ms   exit
+
+static void save_bmp(const char *name, const uint32_t *argb, int w, int h)
+{
+	SDL_Surface *s = SDL_CreateRGBSurfaceWithFormatFrom((void *)argb, w, h, 32, w * 4, SDL_PIXELFORMAT_ARGB8888);
+	if (s) { SDL_SaveBMP(s, name); SDL_FreeSurface(s); }
+}
 
 static void save_shot(Uint32 ms)
 {
-	if (sys_videomode != 0x13)
-	{
-		SDL_Surface *t = SDL_CreateRGBSurfaceWithFormat(0, 640, 400, 32, SDL_PIXELFORMAT_ARGB8888);
-		SDL_SetRenderTarget(renderer, scaled);
-		draw_text();
-		SDL_RenderCopy(renderer, textscreen, NULL, NULL);
-		SDL_Rect r = { 0, 0, 1280, 800 };
-		SDL_Surface *big = SDL_CreateRGBSurfaceWithFormat(0, 1280, 800, 32, SDL_PIXELFORMAT_ARGB8888);
-		SDL_RenderReadPixels(renderer, &r, SDL_PIXELFORMAT_ARGB8888, big->pixels, big->pitch);
-		SDL_SetRenderTarget(renderer, NULL);
-		SDL_BlitScaled(big, NULL, t, NULL);
-		char name[64];
-		snprintf(name, sizeof name, "shot-%06u.bmp", (unsigned)ms);
-		SDL_SaveBMP(t, name);
-		SDL_FreeSurface(t);
-		SDL_FreeSurface(big);
-		return;
-	}
-	SDL_Surface *s = SDL_CreateRGBSurfaceWithFormat(0, 320, 200, 8, SDL_PIXELFORMAT_INDEX8);
-	if (!s) return;
-	SDL_Color c[256];
-	for (int i = 0; i < 256; i++)
-	{
-		c[i].r = (sys_dac[i * 3] & 63) * 255 / 63;
-		c[i].g = (sys_dac[i * 3 + 1] & 63) * 255 / 63;
-		c[i].b = (sys_dac[i * 3 + 2] & 63) * 255 / 63;
-		c[i].a = 255;
-	}
-	SDL_SetPaletteColors(s->format->palette, c, 0, 256);
-	for (int y = 0; y < 200; y++) memcpy((Uint8 *)s->pixels + y * s->pitch, sys_vram + y * 320, 320);
+	static uint32_t pix[640 * 400];
 	char name[64];
 	snprintf(name, sizeof name, "shot-%06u.bmp", (unsigned)ms);
-	SDL_SaveBMP(s, name);
-	SDL_FreeSurface(s);
+	if (sys_videomode == 0x13)
+	{
+		sys_draw_graphics(pix, 320, SYS_ARGB);
+		save_bmp(name, pix, 320, 200);
+	}
+	else
+	{
+		sys_draw_text(pix, 640, SYS_ARGB);
+		save_bmp(name, pix, 640, 400);
+	}
 }
 
-static void test_hooks(Uint32 start)
+static void save_window(Uint32 ms, int w, int h)
+{
+	uint32_t *rgba = (uint32_t *)malloc((size_t)w * h * 4), *argb = (uint32_t *)malloc((size_t)w * h * 4);
+	glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+	for (int y = 0; y < h; y++)
+		for (int x = 0; x < w; x++)
+		{
+			uint32_t p = rgba[(h - 1 - y) * w + x];   // bytes R,G,B,A
+			argb[y * w + x] = 0xFF000000u | (p & 0xFF) << 16 | (p & 0xFF00) | (p >> 16 & 0xFF);
+		}
+	char name[64];
+	snprintf(name, sizeof name, "win-%06u.bmp", (unsigned)ms);
+	save_bmp(name, argb, w, h);
+	free(rgba);
+	free(argb);
+}
+
+static void test_hooks(Uint32 start, int w, int h)
 {
 	static const char *script = getenv("CARNAGE_SCRIPT");
 	static const char *shots = getenv("CARNAGE_SHOTS");
+	static const char *winshots = getenv("CARNAGE_WINSHOTS");
+	static const char *menu = getenv("CARNAGE_MENU");
 	static const char *quit = getenv("CARNAGE_QUIT");
 	Uint32 now = SDL_GetTicks() - start;
 	while (script && *script)
@@ -215,6 +234,23 @@ static void test_hooks(Uint32 start)
 		sys_send_key(index, ud == 'd');
 		script += n;
 	}
+	while (menu && *menu)
+	{
+		unsigned ms; char k; int n = 0;
+		if (sscanf(menu, " %u:%c%n", &ms, &k, &n) != 2) { menu = 0; break; }
+		if (ms > now) break;
+		switch (k)
+		{
+		case 'o': set_menu(1); break;
+		case 'u': menu_key(MENU_UP); break;
+		case 'd': menu_key(MENU_DOWN); break;
+		case 'l': menu_key(MENU_LEFT); break;
+		case 'r': menu_key(MENU_RIGHT); break;
+		case 'k': menu_key(MENU_OK); break;
+		case 'b': menu_key(MENU_BACK); break;
+		}
+		menu += n;
+	}
 	while (shots && *shots)
 	{
 		unsigned ms; int n = 0;
@@ -222,6 +258,14 @@ static void test_hooks(Uint32 start)
 		if (ms > now) break;
 		save_shot(ms);
 		shots += n;
+	}
+	while (winshots && *winshots)
+	{
+		unsigned ms; int n = 0;
+		if (sscanf(winshots, " %u%n", &ms, &n) != 1) { winshots = 0; break; }
+		if (ms > now) break;
+		save_window(ms, w, h);
+		winshots += n;
 	}
 	if (quit && now > (Uint32)atoi(quit)) { fflush(stdout); _Exit(0); }
 }
@@ -299,30 +343,39 @@ int main(int argc, char *argv[])
 			"or start it with the folder as the first argument.", NULL);
 		return 1;
 	}
+	settings_load();
+	// full screen from the start on a Steam Deck (Steam sets SteamDeck=1)
+	if (getenv("SteamDeck") && atoi(getenv("SteamDeck")) == 1) settings.fullscreen = 1;
 
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 1);
+	SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
 	window = SDL_CreateWindow("Operation Carnage", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-		960, 720, SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
-	renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC | SDL_RENDERER_TARGETTEXTURE);
-	if (!renderer) renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_TARGETTEXTURE);
-	SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "0");
-	screen = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, 320, 200);
-	SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");
-	scaled = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, 1280, 800);
-	SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "0");
-	textscreen = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, 640, 400);
-	SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");
+		960, 720, SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_OPENGL);
+	glcontext = window ? SDL_GL_CreateContext(window) : NULL;
+	if (!glcontext || !gl_load())
+	{
+		char msg[512];
+		snprintf(msg, sizeof msg, "Couldn't start OpenGL 2.1 (%s). Updating the graphics driver may help.", SDL_GetError());
+		SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Operation Carnage", msg, window);
+		return 1;
+	}
+	SDL_GL_SetSwapInterval(1);
+	render_setup();
+	apply_settings();
 	sys_text_install();
 
 	sys_timer_start();
 	SDL_CreateThread(gamethread, "carnage", 0);
 
-	// full screen from the start on a Steam Deck (Steam sets SteamDeck=1)
-	int fullscreen = getenv("SteamDeck") && atoi(getenv("SteamDeck")) == 1;
-	if (fullscreen) SDL_SetWindowFullscreen(window, SDL_WINDOW_FULLSCREEN_DESKTOP);
-	SDL_ShowCursor(fullscreen ? SDL_DISABLE : SDL_ENABLE);
 	Uint32 start = SDL_GetTicks();
 	for (;;)
 	{
+		int w, h, ww, wh;
+		SDL_GL_GetDrawableSize(window, &w, &h);
+		SDL_GetWindowSize(window, &ww, &wh);
+		float mouse_scale = ww > 0 ? (float)w / ww : 1;
+
 		SDL_Event e;
 		while (SDL_PollEvent(&e))
 		{
@@ -337,17 +390,37 @@ int main(int argc, char *argv[])
 				{
 					if (!e.key.repeat)
 					{
-						fullscreen = !fullscreen;
-						SDL_SetWindowFullscreen(window, fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
-						SDL_ShowCursor(fullscreen ? SDL_DISABLE : SDL_ENABLE);
+						settings.fullscreen = !settings.fullscreen;
+						settings_save();
+						apply_settings();
 					}
 					break;
 				}
-				if (!e.key.repeat)
+				if (e.type == SDL_KEYDOWN && e.key.keysym.scancode == SDL_SCANCODE_F10 && !menu_is_open())
+				{
+					set_menu(1);
+					break;
+				}
+				if (menu_is_open())
+				{
+					// keys go to the menu; releases still reach the game
+					if (e.type == SDL_KEYDOWN)
+					{
+						int k = menu_key_for(e.key.keysym.scancode);
+						if (k >= 0) menu_key(k);
+						break;
+					}
+				}
+				else if (e.key.repeat) break;
 				{
 					int code = pc_scancode(e.key.keysym.scancode);
 					if (code) sys_send_key(code >= 0x100 ? code - 0x100 + 128 : code, e.type == SDL_KEYDOWN);
 				}
+				break;
+			case SDL_MOUSEBUTTONDOWN:
+			case SDL_MOUSEBUTTONUP:
+				if (e.button.button == SDL_BUTTON_LEFT)
+					menu_touch(e.type == SDL_MOUSEBUTTONDOWN ? 0 : 1, e.button.x * mouse_scale, e.button.y * mouse_scale);
 				break;
 			case SDL_CONTROLLERDEVICEADDED:
 				if (!pad) pad = SDL_GameControllerOpen(e.cdevice.which);
@@ -361,9 +434,30 @@ int main(int argc, char *argv[])
 				break;
 			}
 		}
-		pad_update();
-		test_hooks(start);
-		present();
+
+		sys_pad p;
+		read_pad(&p);
+		if (menu_is_open())
+		{
+			menu_pad(p.buttons, p.lx, p.ly);
+			sys_pad_update(NULL, 0);
+		}
+		else
+		{
+			static unsigned last_buttons;
+			if ((p.buttons & ~last_buttons) & PAD_BIT(PAD_START)) set_menu(1);
+			sys_pad_update(pad ? &p : NULL, 0);
+			menu_pad(0, 0, 0);
+			last_buttons = p.buttons;
+		}
+		if (menu_changed()) apply_settings();
+		if (menu_quit()) goto done;
+		update_hold();
+
+		render_game(w, h);
+		menu_draw(w, h);
+		test_hooks(start, w, h);
+		SDL_GL_SwapWindow(window);
 	}
 done:
 	// The game thread may be anywhere (it's the DOS program; there's no clean

@@ -52,6 +52,11 @@ set(SYS_SOURCES
 	src/sys/dws.cpp
 	src/sys/screen.cpp
 	src/sys/input.cpp
+	src/sys/settings.cpp
+	src/sys/gl_api.cpp
+	src/sys/draw2d.cpp
+	src/sys/render.cpp
+	src/sys/menu.cpp
 	src/sys/plat_sdl.cpp
 	src/sys/main.cpp)
 

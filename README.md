@@ -42,7 +42,7 @@ Controls
 Default keys are the same as the original.  
 Arrows move, Ctrl fires, Shift changes weapon, Space drops a bomb.  
 Esc quits, P pauses, F1 is help.  
-F11 or Alt+Enter toggles full screen.
+F10 opens the settings. F11 or Alt+Enter toggles full screen.
 
 Gamepad:
 
@@ -54,8 +54,22 @@ Gamepad:
 | B | Esc (and No) |
 | X | Bomb |
 | Y, Shoulders | Change weapon |
-| Start | Enter |
-| Back | Pause |
+| Back / Select | Pause |
+| Start | Settings |
+
+The buttons can be changed in Remap Gamepad.
+
+Settings
+--------
+F10, Start on a gamepad, or MENU on the touch controls opens the settings. The game waits while they're open.
+- Display: Default (4:3), Stretch or Integer (whole-number scaling)
+- Full screen (PC)
+- Volume
+- Touch controls: Auto, Always or Off. Off leaves just the MENU button (Android)
+- Touch size and opacity (Android)
+- Remap Gamepad
+
+They're saved to opcarnage.ini in the game folder.
 
 Android
 -------
@@ -65,14 +79,7 @@ Needs Android 5.0 or newer.
 Touch controls show when you touch the screen and hide when you use a gamepad or keyboard.  
 The keyboard pops up for the password and high score name. Tap the screen to bring it back if you close it.
 
-Start on a gamepad, or MENU on the touch controls, opens the settings:
-- Display: Default (4:3) or Stretch
-- Volume
-- Touch controls: Auto, Always or Off (Off leaves just the MENU button)
-- Touch size and opacity
-- Remap Gamepad
-
-Gamepad on Android is the same as above, except Start opens the settings.
+MENU on the touch controls opens the settings.
 
 Building
 --------
@@ -83,7 +90,7 @@ cmake -S . -B build
 cmake --build build --config Release
 ```
 
-Tested with GCC on Linux and MinGW for Windows. Visual Studio should work too, open the folder and build `carnage`.
+Needs OpenGL 2.1. Tested with GCC on Linux and MinGW for Windows. Visual Studio should work too, open the folder and build `carnage`.
 
 Android: open the `android` folder in Android Studio and press Run.  
 For a release build copy `android/keystore.properties.example` to `keystore.properties`, fill it in, then `gradlew assembleRelease`.
@@ -96,7 +103,8 @@ Layout
 - `decomp/` The byte matching decomp and its tools. See [decomp/README.md](decomp/README.md)
 - `src/game/` The game code, made from the decomp by `tools/mkport.py`
 - `src/sys/` Stands in for the DOS hardware the game used (VGA, keyboard, timer, XMS, files, sound). Shared by PC and Android
-- `src/sys/main.cpp`, `plat_sdl.cpp` The PC shell on SDL2
+- `src/sys/render.cpp`, `menu.cpp`, `settings.cpp` The OpenGL renderer, settings menu and settings, shared by PC and Android
+- `src/sys/main.cpp`, `plat_sdl.cpp` The PC shell on SDL2 and OpenGL
 - `android/` The Android project. Its shell is in `android/app/src/main`
 - `tools/mkport.py` Makes `src/game` from `decomp/src`
 

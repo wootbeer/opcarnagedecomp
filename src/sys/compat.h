@@ -17,12 +17,21 @@ typedef uint16_t u16;
 typedef int32_t i32;
 typedef uint32_t u32;
 
-// 16-bit pointer and calling-convention keywords
+// 16-bit pointer and calling-convention keywords (windows.h may have
+// defined some of these already, in the shell's files)
+#ifndef far
 #define far
+#endif
+#ifndef near
 #define near
+#endif
 #define huge
+#ifndef pascal
 #define pascal
+#endif
+#ifndef cdecl
 #define cdecl
+#endif
 #define interrupt
 
 // Borland C++ stdlib.h: random(n) and randomize() on Borland's own rand()

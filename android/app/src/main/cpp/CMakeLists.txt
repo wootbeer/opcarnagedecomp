@@ -25,7 +25,11 @@ set(SYS_SOURCES
 	${ROOT}/src/sys/myxms.cpp
 	${ROOT}/src/sys/dws.cpp
 	${ROOT}/src/sys/screen.cpp
-	${ROOT}/src/sys/input.cpp)
+	${ROOT}/src/sys/input.cpp
+	${ROOT}/src/sys/settings.cpp
+	${ROOT}/src/sys/draw2d.cpp
+	${ROOT}/src/sys/render.cpp
+	${ROOT}/src/sys/menu.cpp)
 
 add_library(opcarnage SHARED ${GAME_SOURCES} ${SYS_SOURCES}
 	android_main.cpp

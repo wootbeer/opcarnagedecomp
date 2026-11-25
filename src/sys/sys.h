@@ -51,19 +51,21 @@ extern volatile int sys_hold;
 // Keyboard: make/break for a keybstatus index (scan code, +128 for E0 keys)
 void sys_send_key(int index, int down);
 
-// Gamepad state, mapped onto the game's keys by sys_pad_update (NULL = none)
-enum
-{
-	SYS_PAD_A = 1, SYS_PAD_B = 2, SYS_PAD_X = 4, SYS_PAD_Y = 8,
-	SYS_PAD_L1 = 16, SYS_PAD_R1 = 32, SYS_PAD_START = 64, SYS_PAD_BACK = 128,
-	SYS_PAD_UP = 256, SYS_PAD_DOWN = 512, SYS_PAD_LEFT = 1024, SYS_PAD_RIGHT = 2048
-};
+// Gamepad state as the shell reads it: buttons are PAD_BIT(PAD_*) from
+// settings.h, sticks -1..1, triggers 0..1. sys_pad_update maps it onto the
+// game's keys through the remap in the settings, together with actions held
+// on the touch controls (ACT_BIT(ACT_*) and the SYS_MOVE_* directions).
 struct sys_pad
 {
 	unsigned buttons;
-	float lx, ly, rx, ry, lt, rt;   // sticks -1..1, triggers 0..1
+	float lx, ly, rx, ry, lt, rt;
 };
-void sys_pad_update(const sys_pad *pad);
+#define ACT_BIT(a) (1u << (a))
+#define SYS_MOVE_UP (1u << 8)
+#define SYS_MOVE_DOWN (1u << 9)
+#define SYS_MOVE_LEFT (1u << 10)
+#define SYS_MOVE_RIGHT (1u << 11)
+void sys_pad_update(const sys_pad *pad, unsigned touch);
 
 // Sound card
 void sys_audio_open(void);

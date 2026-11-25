@@ -19,5 +19,6 @@ int plat_audio_open(int freq, void (*fill)(short *out, int n));
 void plat_audio_close(void);
 void plat_audio_lock(void);
 void plat_audio_unlock(void);
+void plat_audio_pause(int paused);
 
 #endif

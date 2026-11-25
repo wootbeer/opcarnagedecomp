@@ -1,0 +1,84 @@
+// settings.cpp -- see settings.h. The file is plain "key=value" lines.
+
+#include "sys.h"
+#include "settings.h"
+#include <stdio.h>
+
+sys_settings_t settings;
+
+const int default_map[PAD_NREMAP] = {
+	ACT_FIRE, ACT_ESC, ACT_BOMB, ACT_WEAPON,   // A B X Y
+	ACT_WEAPON, ACT_WEAPON,                    // L1 R1
+	ACT_NONE, ACT_FIRE,                        // L2 R2
+	ACT_NONE, ACT_NONE,                        // L3 R3
+	ACT_PAUSE };                               // Select
+
+static const char *map_names[PAD_NREMAP] = { "a", "b", "x", "y", "l1", "r1", "l2", "r2", "l3", "r3", "select" };
+
+void settings_defaults(void)
+{
+	settings.display = DISPLAY_DEFAULT;
+	settings.fullscreen = 0;
+	settings.volume = 100;
+	settings.touch_mode = TOUCH_AUTO;
+	settings.touch_size = 100;
+	settings.touch_opacity = 100;
+	for (int i = 0; i < PAD_NREMAP; i++) settings.map[i] = default_map[i];
+}
+
+static void path(char *out, size_t size)
+{
+	snprintf(out, size, "%s%sopcarnage.ini", sys_datadir, sys_datadir[0] ? "/" : "");
+}
+
+static void clamp(int *v, int lo, int hi)
+{
+	if (*v < lo) *v = lo;
+	if (*v > hi) *v = hi;
+}
+
+void settings_load(void)
+{
+	settings_defaults();
+	char name[1100];
+	path(name, sizeof name);
+	FILE *f = fopen(name, "r");
+	if (!f) return;
+	char line[256];
+	while (fgets(line, sizeof line, f))
+	{
+		char key[64];
+		int v;
+		if (sscanf(line, " %63[^= ] = %d", key, &v) != 2) continue;
+		if (!strcmp(key, "display")) settings.display = v;
+		else if (!strcmp(key, "fullscreen")) settings.fullscreen = v;
+		else if (!strcmp(key, "volume")) settings.volume = v;
+		else if (!strcmp(key, "touch_mode")) settings.touch_mode = v;
+		else if (!strcmp(key, "touch_size")) settings.touch_size = v;
+		else if (!strcmp(key, "touch_opacity")) settings.touch_opacity = v;
+		else if (!strncmp(key, "map_", 4))
+			for (int i = 0; i < PAD_NREMAP; i++)
+				if (!strcmp(key + 4, map_names[i])) settings.map[i] = v;
+	}
+	fclose(f);
+	clamp(&settings.display, 0, DISPLAY_COUNT - 1);
+	clamp(&settings.fullscreen, 0, 1);
+	clamp(&settings.volume, 0, 100);
+	clamp(&settings.touch_mode, 0, TOUCH_COUNT - 1);
+	clamp(&settings.touch_size, 25, 300);
+	clamp(&settings.touch_opacity, 0, 400);
+	for (int i = 0; i < PAD_NREMAP; i++) clamp(&settings.map[i], 0, ACT_COUNT - 1);
+}
+
+void settings_save(void)
+{
+	char name[1100];
+	path(name, sizeof name);
+	FILE *f = fopen(name, "w");
+	if (!f) return;
+	fprintf(f, "display=%d\nfullscreen=%d\nvolume=%d\n", settings.display, settings.fullscreen, settings.volume);
+	fprintf(f, "touch_mode=%d\ntouch_size=%d\ntouch_opacity=%d\n",
+		settings.touch_mode, settings.touch_size, settings.touch_opacity);
+	for (int i = 0; i < PAD_NREMAP; i++) fprintf(f, "map_%s=%d\n", map_names[i], settings.map[i]);
+	fclose(f);
+}

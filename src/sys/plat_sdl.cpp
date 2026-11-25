@@ -78,3 +78,8 @@ void plat_audio_unlock(void)
 {
 	if (device) SDL_UnlockAudioDevice(device);
 }
+
+void plat_audio_pause(int paused)
+{
+	if (device) SDL_PauseAudioDevice(device, paused);
+}

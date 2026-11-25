@@ -6,8 +6,8 @@
 
 #include "touch.h"
 #include "sys.h"
-#include "textfont.h"
-#include <GLES2/gl2.h>
+#include "settings.h"
+#include "draw2d.h"
 #include <math.h>
 
 enum { C_DPAD, C_FIRE, C_BOMB, C_WEAPON, C_ESC, C_PAUSE, C_MENU, NCONTROLS };
@@ -58,11 +58,11 @@ void touch_layout(int w, int h, float density)
 	float d = (density > 0 ? density : 1) * size_setting;
 #define DP(v) ((v) * d)
 	controls[C_DPAD] = { DP(100), h - DP(100), DP(72), DP(72), DP(72), 0, "" };
-	controls[C_FIRE] = { w - DP(96), h - DP(104), DP(46), DP(46), DP(46), SYS_PAD_A, "FIRE" };
-	controls[C_BOMB] = { w - DP(58), h - DP(226), DP(34), DP(34), DP(34), SYS_PAD_X, "BOMB" };
-	controls[C_WEAPON] = { w - DP(148), h - DP(214), DP(34), DP(34), DP(34), SYS_PAD_Y, "WPN" };
-	controls[C_ESC] = { DP(56), DP(36), DP(40), DP(20), DP(10), SYS_PAD_B, "ESC" };
-	controls[C_PAUSE] = { w - DP(56), DP(36), DP(40), DP(20), DP(10), SYS_PAD_BACK, "PAUSE" };
+	controls[C_FIRE] = { w - DP(96), h - DP(104), DP(46), DP(46), DP(46), ACT_BIT(ACT_FIRE), "FIRE" };
+	controls[C_BOMB] = { w - DP(58), h - DP(226), DP(34), DP(34), DP(34), ACT_BIT(ACT_BOMB), "BOMB" };
+	controls[C_WEAPON] = { w - DP(148), h - DP(214), DP(34), DP(34), DP(34), ACT_BIT(ACT_WEAPON), "WPN" };
+	controls[C_ESC] = { DP(56), DP(36), DP(40), DP(20), DP(10), ACT_BIT(ACT_ESC), "ESC" };
+	controls[C_PAUSE] = { w - DP(56), DP(36), DP(40), DP(20), DP(10), ACT_BIT(ACT_PAUSE), "PAUSE" };
 	controls[C_MENU] = { w - DP(56), DP(88), DP(40), DP(20), DP(10), 0, "MENU" };
 #undef DP
 
@@ -111,8 +111,8 @@ static unsigned dpad_dir(float x, float y)
 	if (dx * dx + dy * dy < p->hw * p->hw * 0.06f) return 0;
 	int sector = (int)floorf(atan2f(dy, dx) / (float)(M_PI / 4) + 0.5f) & 7;   // 0 = right, 2 = down
 	static const unsigned dirs[8] = {
-		SYS_PAD_RIGHT, SYS_PAD_RIGHT | SYS_PAD_DOWN, SYS_PAD_DOWN, SYS_PAD_DOWN | SYS_PAD_LEFT,
-		SYS_PAD_LEFT, SYS_PAD_LEFT | SYS_PAD_UP, SYS_PAD_UP, SYS_PAD_UP | SYS_PAD_RIGHT };
+		SYS_MOVE_RIGHT, SYS_MOVE_RIGHT | SYS_MOVE_DOWN, SYS_MOVE_DOWN, SYS_MOVE_DOWN | SYS_MOVE_LEFT,
+		SYS_MOVE_LEFT, SYS_MOVE_LEFT | SYS_MOVE_UP, SYS_MOVE_UP, SYS_MOVE_UP | SYS_MOVE_RIGHT };
 	return dirs[sector];
 }
 
@@ -193,8 +193,8 @@ void touch_snapshot(touch_view *out)
 		out->shape[i].show = shown(i);
 		out->shape[i].pressed = i == C_DPAD ? dirs != 0 : (held & c->bit) != 0;
 		out->shape[i].knob = i == C_DPAD;
-		float kx = (dirs & SYS_PAD_LEFT) ? -1.0f : (dirs & SYS_PAD_RIGHT) ? 1.0f : 0.0f;
-		float ky = (dirs & SYS_PAD_UP) ? -1.0f : (dirs & SYS_PAD_DOWN) ? 1.0f : 0.0f;
+		float kx = (dirs & SYS_MOVE_LEFT) ? -1.0f : (dirs & SYS_MOVE_RIGHT) ? 1.0f : 0.0f;
+		float ky = (dirs & SYS_MOVE_UP) ? -1.0f : (dirs & SYS_MOVE_DOWN) ? 1.0f : 0.0f;
 		if (kx != 0 && ky != 0) { kx *= 0.7071f; ky *= 0.7071f; }
 		out->shape[i].knobx = c->x + kx * c->hw * 0.5f;
 		out->shape[i].knoby = c->y + ky * c->hw * 0.5f;
@@ -204,145 +204,10 @@ void touch_snapshot(touch_view *out)
 
 // ---- drawing ---------------------------------------------------------------
 
-static GLuint shape_prog, text_prog, font_tex;
-static GLint s_screen, s_color, s_half, s_corner, t_screen, t_color;
-
-static const char *shape_vs =
-	"attribute vec2 a_pos;\n"
-	"attribute vec2 a_local;\n"
-	"uniform vec2 u_screen;\n"
-	"varying vec2 v_local;\n"
-	"void main() {\n"
-	"	v_local = a_local;\n"
-	"	gl_Position = vec4(a_pos.x / u_screen.x * 2.0 - 1.0, 1.0 - a_pos.y / u_screen.y * 2.0, 0.0, 1.0);\n"
-	"}\n";
-
-// a rounded box (a circle when the corner radius is the half size), soft edged
-static const char *shape_fs =
-	"precision mediump float;\n"
-	"uniform vec4 u_color;\n"
-	"uniform vec2 u_half;\n"
-	"uniform float u_corner;\n"
-	"varying vec2 v_local;\n"
-	"void main() {\n"
-	"	vec2 q = abs(v_local) - u_half + u_corner;\n"
-	"	float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - u_corner;\n"
-	"	float inside = clamp(0.5 - d, 0.0, 1.0);\n"
-	"	float rim = inside * clamp(d + 3.0, 0.0, 1.0);\n"
-	"	gl_FragColor = vec4(u_color.rgb, inside * u_color.a + rim * 0.3);\n"
-	"}\n";
-
-static const char *text_vs =
-	"attribute vec2 a_pos;\n"
-	"attribute vec2 a_local;\n"
-	"uniform vec2 u_screen;\n"
-	"varying vec2 v_uv;\n"
-	"void main() {\n"
-	"	v_uv = a_local;\n"
-	"	gl_Position = vec4(a_pos.x / u_screen.x * 2.0 - 1.0, 1.0 - a_pos.y / u_screen.y * 2.0, 0.0, 1.0);\n"
-	"}\n";
-
-static const char *text_fs =
-	"precision mediump float;\n"
-	"uniform sampler2D u_font;\n"
-	"uniform vec4 u_color;\n"
-	"varying vec2 v_uv;\n"
-	"void main() {\n"
-	"	gl_FragColor = vec4(u_color.rgb, u_color.a * texture2D(u_font, v_uv).a);\n"
-	"}\n";
-
-static GLuint compile(GLenum type, const char *src)
-{
-	GLuint s = glCreateShader(type);
-	glShaderSource(s, 1, &src, NULL);
-	glCompileShader(s);
-	return s;
-}
-
-static GLuint link(const char *vs, const char *fs)
-{
-	GLuint p = glCreateProgram();
-	glAttachShader(p, compile(GL_VERTEX_SHADER, vs));
-	glAttachShader(p, compile(GL_FRAGMENT_SHADER, fs));
-	glBindAttribLocation(p, 0, "a_pos");
-	glBindAttribLocation(p, 1, "a_local");
-	glLinkProgram(p);
-	return p;
-}
-
-void touch_gl_setup(void)
-{
-	shape_prog = link(shape_vs, shape_fs);
-	s_screen = glGetUniformLocation(shape_prog, "u_screen");
-	s_color = glGetUniformLocation(shape_prog, "u_color");
-	s_half = glGetUniformLocation(shape_prog, "u_half");
-	s_corner = glGetUniformLocation(shape_prog, "u_corner");
-
-	text_prog = link(text_vs, text_fs);
-	t_screen = glGetUniformLocation(text_prog, "u_screen");
-	t_color = glGetUniformLocation(text_prog, "u_color");
-	glUseProgram(text_prog);
-	glUniform1i(glGetUniformLocation(text_prog, "u_font"), 0);
-
-	// the 8x16 font as one row of glyphs
-	static unsigned char atlas[16][95 * 8];
-	for (int g = 0; g < 95; g++)
-		for (int y = 0; y < 16; y++)
-			for (int x = 0; x < 8; x++)
-				atlas[y][g * 8 + x] = textfont[g][y] & (0x80 >> x) ? 255 : 0;
-	glGenTextures(1, &font_tex);
-	glBindTexture(GL_TEXTURE_2D, font_tex);
-	glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-	glTexImage2D(GL_TEXTURE_2D, 0, GL_ALPHA, 95 * 8, 16, 0, GL_ALPHA, GL_UNSIGNED_BYTE, atlas);
-}
-
-static void quad(float x0, float y0, float x1, float y1, float u0, float v0, float u1, float v1)
-{
-	const GLfloat pos[] = { x0, y0, x1, y0, x0, y1, x1, y1 };
-	const GLfloat loc[] = { u0, v0, u1, v0, u0, v1, u1, v1 };
-	glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, pos);
-	glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 0, loc);
-	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
-}
-
-static void shape(float x, float y, float hw, float hh, float corner, float alpha)
-{
-	glUniform4f(s_color, 1, 1, 1, alpha);
-	glUniform2f(s_half, hw, hh);
-	glUniform1f(s_corner, corner);
-	quad(x - hw - 1, y - hh - 1, x + hw + 1, y + hh + 1, -hw - 1, -hh - 1, hw + 1, hh + 1);
-}
-
-static void text(const char *s, float cx, float cy, float scale, float alpha)
-{
-	int n = 0;
-	while (s[n]) n++;
-	float gw = 8 * scale, gh = 16 * scale;
-	float x = floorf(cx - n * gw / 2), y = floorf(cy - gh / 2);
-	glUniform4f(t_color, 1, 1, 1, alpha);
-	for (int i = 0; i < n; i++, x += gw)
-	{
-		int g = (unsigned char)s[i] - 32;
-		if (g < 0 || g >= 95) continue;
-		quad(x, y, x + gw, y + gh, g / 95.0f, 0, (g + 1) / 95.0f, 1);
-	}
-}
-
 void touch_draw(const touch_view *v, int w, int h)
 {
 	if (!v->visible) return;
-	glViewport(0, 0, w, h);
-	glEnable(GL_BLEND);
-	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-	glEnableVertexAttribArray(0);
-	glEnableVertexAttribArray(1);
-
-	glUseProgram(shape_prog);
-	glUniform2f(s_screen, (GLfloat)w, (GLfloat)h);
+	draw2d_begin(w, h);
 	float a = v->alpha;
 	for (int i = 0; i < v->count; i++)
 	{
@@ -350,20 +215,14 @@ void touch_draw(const touch_view *v, int w, int h)
 		if (!s.show) continue;
 		if (s.knob)
 		{
-			shape(s.x, s.y, s.hw, s.hh, s.corner, 0.10f * a);
-			shape(s.knobx, s.knoby, s.knobr, s.knobr, s.knobr, (s.pressed ? 0.35f : 0.22f) * a);
+			draw2d_box(s.x, s.y, s.hw, s.hh, s.corner, 1, 1, 1, 0.10f * a);
+			draw2d_box(s.knobx, s.knoby, s.knobr, s.knobr, s.knobr, 1, 1, 1, (s.pressed ? 0.35f : 0.22f) * a);
 		}
-		else shape(s.x, s.y, s.hw, s.hh, s.corner, (s.pressed ? 0.35f : 0.15f) * a);
+		else draw2d_box(s.x, s.y, s.hw, s.hh, s.corner, 1, 1, 1, (s.pressed ? 0.35f : 0.15f) * a);
 	}
-
-	glUseProgram(text_prog);
-	glUniform2f(t_screen, (GLfloat)w, (GLfloat)h);
-	glActiveTexture(GL_TEXTURE0);
-	glBindTexture(GL_TEXTURE_2D, font_tex);
 	for (int i = 0; i < v->count; i++)
 		if (v->shape[i].show && v->shape[i].label[0])
-			text(v->shape[i].label, v->shape[i].x, v->shape[i].y, v->textscale, fminf(0.6f * a, 1.0f));
-
-	glDisableVertexAttribArray(1);
-	glDisable(GL_BLEND);
+			draw2d_text(v->shape[i].label, v->shape[i].x, v->shape[i].y, v->textscale, 0,
+				1, 1, 1, fminf(0.6f * a, 1.0f));
+	draw2d_end();
 }

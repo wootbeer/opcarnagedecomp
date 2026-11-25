@@ -6,6 +6,7 @@
 #include "CARNAGE.H"
 #include "DWS.H"
 #include "plat.h"
+#include "settings.h"
 
 #define NVOICES 4
 
@@ -40,6 +41,7 @@ static void voice_ended(void)
 
 static void mix(short *out, int n)
 {
+	int volume = settings.volume * 256 / 100;   // the Volume setting
 	for (int i = 0; i < n; i++)
 	{
 		int sum = 0, ended = 0;
@@ -59,7 +61,7 @@ static void mix(short *out, int n)
 		// the Sound Blaster's 8-bit DAC clips the mix
 		if (sum > 127) sum = 127;
 		if (sum < -128) sum = -128;
-		out[i] = (short)(sum * 256);
+		out[i] = (short)(sum * volume);
 		if (ended) voice_ended();
 	}
 }
