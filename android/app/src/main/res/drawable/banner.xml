@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android TV banner: the icon's crosshair on a wide strip -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+	android:width="320dp"
+	android:height="180dp"
+	android:viewportWidth="320"
+	android:viewportHeight="180">
+	<path android:fillColor="#FF2B3320" android:pathData="M0,0h320v180h-320z" />
+	<path android:fillColor="#00000000" android:strokeColor="#FFF28C1B" android:strokeWidth="8"
+		android:pathData="M160,50a40,40 0 1 1 0,80a40,40 0 1 1 0,-80z" />
+	<path android:fillColor="#FFF28C1B"
+		android:pathData="M155,30h10v35h-10zM155,115h10v35h-10zM105,85h35v10h-35zM180,85h35v10h-35z" />
+	<path android:fillColor="#FFE0301E" android:pathData="M160,80l10,10l-10,10l-10,-10z" />
+</vector>

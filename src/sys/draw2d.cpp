@@ -7,7 +7,7 @@
 #include <string.h>
 
 static GLuint box_prog, text_prog, font_tex;
-static GLint b_screen, b_color, b_half, b_corner, t_screen, t_color;
+static GLint b_screen, b_color, b_half, b_corner, b_ring, b_style, t_screen, t_color;
 
 static const char *vs_src =
 	"attribute vec2 a_pos;\n"
@@ -24,12 +24,17 @@ static const char *box_fs =
 	"uniform vec4 u_color;\n"
 	"uniform vec2 u_half;\n"
 	"uniform float u_corner;\n"
+	"uniform float u_ring;\n"
+	"uniform float u_style;\n"
 	"varying vec2 v_local;\n"
 	"void main() {\n"
 	"	vec2 q = abs(v_local) - u_half + u_corner;\n"
 	"	float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - u_corner;\n"
+	"	float rim = 0.0;\n"
+	"	if (u_ring > 0.0) d = abs(d + u_ring * 0.5) - u_ring * 0.5;\n"
 	"	float inside = clamp(0.5 - d, 0.0, 1.0);\n"
-	"	float rim = inside * clamp(d + 3.0, 0.0, 1.0);\n"
+	"	if (u_ring <= 0.0 && u_style == 0.0) rim = inside * clamp(d + 3.0, 0.0, 1.0);\n"
+	"	if (u_style == 1.0) { float f = clamp(1.0 - length(v_local) / u_half.x, 0.0, 1.0); inside = f * f; }\n"
 	"	gl_FragColor = vec4(u_color.rgb, inside * u_color.a + rim * 0.3 * clamp(u_color.a * 4.0, 0.0, 1.0));\n"
 	"}\n";
 
@@ -68,6 +73,8 @@ void draw2d_setup(void)
 	b_color = glGetUniformLocation(box_prog, "u_color");
 	b_half = glGetUniformLocation(box_prog, "u_half");
 	b_corner = glGetUniformLocation(box_prog, "u_corner");
+	b_ring = glGetUniformLocation(box_prog, "u_ring");
+	b_style = glGetUniformLocation(box_prog, "u_style");
 
 	text_prog = link(vs_src, text_fs);
 	t_screen = glGetUniformLocation(text_prog, "u_screen");
@@ -107,6 +114,9 @@ void draw2d_begin(int w, int h)
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 	glEnableVertexAttribArray(0);
 	glEnableVertexAttribArray(1);
+	glUseProgram(box_prog);
+	glUniform1f(b_style, 0);
+	glUniform1f(b_ring, 0);
 }
 
 void draw2d_end(void)
@@ -124,7 +134,7 @@ static void quad(float x0, float y0, float x1, float y1, float u0, float v0, flo
 	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 }
 
-void draw2d_box(float x, float y, float hw, float hh, float corner, float r, float g, float b, float a)
+static void use_box(void)
 {
 	if (current != 1)
 	{
@@ -132,10 +142,41 @@ void draw2d_box(float x, float y, float hw, float hh, float corner, float r, flo
 		glUniform2f(b_screen, (GLfloat)screen_w, (GLfloat)screen_h);
 		current = 1;
 	}
+}
+
+void draw2d_box(float x, float y, float hw, float hh, float corner, float r, float g, float b, float a)
+{
+	use_box();
 	glUniform4f(b_color, r, g, b, a);
 	glUniform2f(b_half, hw, hh);
 	glUniform1f(b_corner, corner);
+	glUniform1f(b_ring, 0);
 	quad(x - hw - 1, y - hh - 1, x + hw + 1, y + hh + 1, -hw - 1, -hh - 1, hw + 1, hh + 1);
+}
+
+void draw2d_dot(float x, float y, float radius, int soft, float r, float g, float b, float a)
+{
+	use_box();
+	glUniform1f(b_style, soft ? 1.0f : 2.0f);
+	draw2d_box(x, y, radius, radius, radius, r, g, b, a);
+	glUniform1f(b_style, 0);
+}
+
+void draw2d_ring(float x, float y, float radius, float thickness, float r, float g, float b, float a)
+{
+	use_box();
+	glUniform4f(b_color, r, g, b, a);
+	glUniform2f(b_half, radius, radius);
+	glUniform1f(b_corner, radius);
+	glUniform1f(b_ring, thickness);
+	float e = radius + 1;
+	quad(x - e, y - e, x + e, y + e, -e, -e, e, e);
+	glUniform1f(b_ring, 0);
+}
+
+void draw2d_additive(int on)
+{
+	glBlendFunc(GL_SRC_ALPHA, on ? GL_ONE : GL_ONE_MINUS_SRC_ALPHA);
 }
 
 float draw2d_text_width(const char *s, float scale)

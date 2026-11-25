@@ -30,6 +30,13 @@ struct sys_settings_t
 	int touch_size;      // percent
 	int touch_opacity;   // percent
 	int map[PAD_NREMAP]; // ACT_* for each remappable button
+	// Effects, all off by Default (the original look)
+	int fx_muzzle;       // muzzle flash
+	int fx_sparks;       // sparks where shots hit
+	int fx_explosions;   // smoke, shockwave rings and glow
+	int fx_shake;        // screen shake
+	int fx_damage;       // red flash when hurt
+	int rumble;          // gamepad / phone rumble
 };
 
 extern sys_settings_t settings;

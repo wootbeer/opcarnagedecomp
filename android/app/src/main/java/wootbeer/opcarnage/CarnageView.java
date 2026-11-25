@@ -5,6 +5,9 @@ import android.hardware.input.InputManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.os.VibratorManager;
 import android.text.InputType;
 import android.view.InputDevice;
 import android.view.KeyEvent;
@@ -36,6 +39,7 @@ public class CarnageView extends SurfaceView implements SurfaceHolder.Callback,
 	private int padHeld, padHat;   // buttons held, bits 1 << PAD_*
 	private float lx, ly, rx, ry, lt, rt;
 	private boolean padConnected;
+	private volatile int lastPadDevice = -1;   // the gamepad used last, for rumble
 
 	public CarnageView(CarnageActivity activity) {
 		super(activity);
@@ -148,6 +152,7 @@ public class CarnageView extends SurfaceView implements SurfaceHolder.Callback,
 
 	private boolean handleKey(int keyCode, KeyEvent event, boolean down) {
 		if (fromGamepad(event.getSource())) {
+			lastPadDevice = event.getDeviceId();
 			int button = padButton(keyCode);
 			if (button >= 0) {
 				if (down) padHeld |= 1 << button;
@@ -171,6 +176,38 @@ public class CarnageView extends SurfaceView implements SurfaceHolder.Callback,
 	@Override
 	public boolean onKeyUp(int keyCode, KeyEvent event) {
 		return handleKey(keyCode, event, false) || super.onKeyUp(keyCode, event);
+	}
+
+	// ---- rumble ----
+
+	/** Called from the render thread: rumble the gamepad if it can, otherwise the device. */
+	@SuppressWarnings({"unused", "deprecation"})
+	public void rumble(float strength, int ms) {
+		Vibrator v = null;
+		InputDevice device = lastPadDevice >= 0 ? InputDevice.getDevice(lastPadDevice) : null;
+		if (device != null) {
+			if (Build.VERSION.SDK_INT >= 31) {
+				VibratorManager vm = device.getVibratorManager();
+				if (vm.getVibratorIds().length > 0) {
+					v = vm.getDefaultVibrator();
+				}
+			} else {
+				v = device.getVibrator();
+			}
+		}
+		if (v == null || !v.hasVibrator()) {
+			v = (Vibrator) getContext().getSystemService(Context.VIBRATOR_SERVICE);
+		}
+		if (v == null || !v.hasVibrator()) {
+			return;
+		}
+		if (Build.VERSION.SDK_INT >= 26) {
+			int amplitude = v.hasAmplitudeControl()
+					? Math.max(1, Math.min(255, (int) (strength * 255))) : VibrationEffect.DEFAULT_AMPLITUDE;
+			v.vibrate(VibrationEffect.createOneShot(ms, amplitude));
+		} else {
+			v.vibrate(ms);
+		}
 	}
 
 	// ---- touch ----
@@ -314,6 +351,7 @@ public class CarnageView extends SurfaceView implements SurfaceHolder.Callback,
 	@Override
 	public boolean onGenericMotionEvent(MotionEvent event) {
 		if (fromGamepad(event.getSource()) && event.getAction() == MotionEvent.ACTION_MOVE) {
+			lastPadDevice = event.getDeviceId();
 			lx = event.getAxisValue(MotionEvent.AXIS_X);
 			ly = event.getAxisValue(MotionEvent.AXIS_Y);
 			rx = event.getAxisValue(MotionEvent.AXIS_Z);

@@ -9,7 +9,7 @@
 #include <stdio.h>
 #include <math.h>
 
-enum { PAGE_MAIN, PAGE_REMAP };
+enum { PAGE_MAIN, PAGE_REMAP, PAGE_EFFECTS };
 
 struct item
 {
@@ -21,7 +21,7 @@ struct item
 	int disabled;
 };
 
-enum { DO_RESUME = 1, DO_REMAP, DO_QUIT, DO_RESET, DO_BACK };
+enum { DO_RESUME = 1, DO_REMAP, DO_QUIT, DO_RESET, DO_BACK, DO_EFFECTS, DO_ALL_ON, DO_ALL_OFF };
 
 static int open_state, page, selected;
 static int changed, quit;
@@ -82,8 +82,21 @@ static void build(void)
 		number("Touch size", &settings.touch_size, 50, 10, 16);
 		number("Touch opacity", &settings.touch_opacity, 25, 25, 8);
 #endif
+		action("Effects", DO_EFFECTS);
 		action("Remap Gamepad", DO_REMAP);
 		action("Quit", DO_QUIT);
+	}
+	else if (page == PAGE_EFFECTS)
+	{
+		choice("Muzzle flash", &settings.fx_muzzle, onoff_names, 2);
+		choice("Sparks", &settings.fx_sparks, onoff_names, 2);
+		choice("Explosions", &settings.fx_explosions, onoff_names, 2);
+		choice("Screen shake", &settings.fx_shake, onoff_names, 2);
+		choice("Damage flash", &settings.fx_damage, onoff_names, 2);
+		choice("Rumble", &settings.rumble, onoff_names, 2);
+		action("All On", DO_ALL_ON);
+		action("All Off", DO_ALL_OFF);
+		action("Back", DO_BACK);
 	}
 	else
 	{
@@ -97,7 +110,6 @@ static void build(void)
 		action("Reset to Default", DO_RESET);
 		action("Back", DO_BACK);
 	}
-	(void)onoff_names;
 	(void)touch_names;
 }
 
@@ -179,6 +191,14 @@ static void activate(item *it)
 		settings_save();
 		break;
 	case DO_BACK: set_page(PAGE_MAIN); break;
+	case DO_EFFECTS: set_page(PAGE_EFFECTS); break;
+	case DO_ALL_ON:
+	case DO_ALL_OFF:
+		settings.fx_muzzle = settings.fx_sparks = settings.fx_explosions = settings.fx_shake =
+			settings.fx_damage = settings.rumble = it->action == DO_ALL_ON;
+		changed = 1;
+		settings_save();
+		break;
 	}
 }
 
@@ -296,7 +316,7 @@ void menu_draw(int w, int h)
 	float ptop = l.top - 2.2f * l.row_h, pbottom = l.top + (nitems + 0.4f) * l.row_h;
 	draw2d_box((l.x0 + l.x1) / 2, (ptop + pbottom) / 2, (l.x1 - l.x0) / 2 + 8 * l.scale,
 		(pbottom - ptop) / 2, 8 * l.scale, 0.05f, 0.05f, 0.07f, 0.85f);
-	draw2d_text(page == PAGE_MAIN ? "SETTINGS" : "REMAP GAMEPAD", w / 2.0f, l.top - 1.3f * l.row_h,
+	draw2d_text(page == PAGE_MAIN ? "SETTINGS" : page == PAGE_EFFECTS ? "EFFECTS" : "REMAP GAMEPAD", w / 2.0f, l.top - 1.3f * l.row_h,
 		l.scale + 1, 0, 1, 0.85f, 0.4f, 1);
 	float pad = 8 * l.scale;
 	for (int i = 0; i < nitems; i++)

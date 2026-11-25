@@ -118,6 +118,22 @@ clearhud:
                   '\tloadfile("graphics\\\\line.res", linegraphic, 448);\n\tsys_text_input(1);  // PORT: the shell can show a keyboard\n', name)
         s = patch(s, '\t} while (letter != 13 && letter != 27);\n\tkeybstatus[28] = keybstatus[1] = 0;\n',
                   '\t} while (letter != 13 && letter != 27);\n\tsys_text_input(0);  // PORT\n\tkeybstatus[28] = keybstatus[1] = 0;\n', name)
+    # effects and rumble: tell the shell what's happening (sys_event)
+    if name == 'COLLIDE.CPP':
+        for fn, half, size, ev in (('initexplo16', 10, 16, 'SYS_EV_EXPLODE'), ('initexplo32', 20, 32, 'SYS_EV_EXPLODE'),
+                                   ('initexplo10', 5, 10, 'SYS_EV_EXPLODE'), ('initbloodexplo', 16, 32, 'SYS_EV_BLOOD')):
+            s = patch(s, 'void %s(int x, int y)\n{\n' % fn,
+                      'void %s(int x, int y)\n{\n\tsys_event(%s, x + %d, y + %d, %d);  // PORT: effects\n' % (fn, ev, half, half, size), name)
+        s = patch(s, '\t\t\t\t\t\thealth -= sd[count][43];\n',
+                  '\t\t\t\t\t\thealth -= sd[count][43];\n\t\t\t\t\t\tsys_event(SYS_EV_HURT, sd[0][9] + (sd[0][2] >> 1), sd[0][10] + (sd[0][3] >> 1), sd[count][43]);  // PORT: effects\n', name)
+        s = patch(s, '\t\t\t\tif (hitflag == 1)\n\t\t\t\t{\n',
+                  '\t\t\t\tif (hitflag == 1)\n\t\t\t\t{\n\t\t\t\t\tsys_event(SYS_EV_HIT, pshot[count2][9] + ((pshot[count2][4] + pshot[count2][6]) >> 1),\n\t\t\t\t\t\tpshot[count2][10] + ((pshot[count2][5] + pshot[count2][7]) >> 1), pshot[count2][1]);  // PORT: effects\n', name)
+    if name == 'MONSTER.CPP':
+        s = patch(s, 'void initplayershot(int x, int y)\n{\n\tchar count, count2;\n\tint dx, dy;\n',
+                  'void initplayershot(int x, int y)\n{\n\tchar count, count2;\n\tint dx, dy;\n\tsys_event(SYS_EV_FIRE, x, y, shootrotation);  // PORT: effects\n', name)
+        s = patch(s, '\t\t\t\t\tbombs--;\n', '\t\t\t\t\tbombs--;\n\t\t\t\t\tsys_event(SYS_EV_BOMB, sd[0][9] + 5, sd[0][10] + 5, 0);  // PORT: effects\n', name)
+        s = patch(s, 'void playerdeath(void)\n{\n',
+                  'void playerdeath(void)\n{\n\tsys_event(SYS_EV_DEATH, sd[0][9] + (sd[0][2] >> 1), sd[0][10] + (sd[0][3] >> 1), 0);  // PORT: effects\n', name)
     if name == 'SOUND.CPP':
         # Borland evaluated arguments right to left, so the ++ in the high-word
         # argument happened before the low word was read. Spell that out.

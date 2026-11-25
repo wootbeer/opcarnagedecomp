@@ -63,6 +63,20 @@ void *sys_calloc(size_t count, size_t size);
 // original (the game writes digits into some of its strings).
 #define WSTR(s) ([]() -> char * { static char wstr_[] = s; return wstr_; }())
 
+// Things happening in the game, for the shell's effects and rumble
+// (src/sys/effects.cpp). x, y are screen pixels.
+enum
+{
+	SYS_EV_FIRE = 1,   // player fired; value = shootrotation (0-7)
+	SYS_EV_HIT,        // player shot hit something; value = shot type
+	SYS_EV_EXPLODE,    // explosion made; value = its size (10, 16, 32)
+	SYS_EV_BLOOD,      // blood explosion made
+	SYS_EV_HURT,       // player hurt; value = damage
+	SYS_EV_DEATH,      // player died
+	SYS_EV_BOMB        // scatter bomb released
+};
+void sys_event(int type, int x, int y, int value);
+
 // Set while the game wants letters typed (password, high-score name), so the
 // shell can show an on-screen keyboard.
 void sys_text_input(int on);

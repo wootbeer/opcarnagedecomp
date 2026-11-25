@@ -8,6 +8,8 @@
 #include "draw2d.h"
 #include "sys.h"
 #include "settings.h"
+#include "effects.h"
+#include <math.h>
 
 static GLuint program, tex_graphics, tex_text;
 static GLint u_texsize, u_prescale;
@@ -117,7 +119,9 @@ void render_game(int w, int h)
 
 	int x, y, vw, vh;
 	render_rect(w, h, &x, &y, &vw, &vh);
-	glViewport(x, y, vw, vh);
+	float sx, sy;
+	effects_shake(&sx, &sy);
+	glViewport(x + (int)lrintf(sx * vw / 320), y - (int)lrintf(sy * vh / 200), vw, vh);
 
 	int tw, th;
 	glActiveTexture(GL_TEXTURE0);

@@ -14,6 +14,16 @@ void draw2d_end(void);
 void draw2d_box(float x, float y, float hw, float hh, float corner,
 	float r, float g, float b, float a);
 
+// A filled circle without the box rim: soft fades out from the middle
+// (glows, smoke), otherwise a plain dot
+void draw2d_dot(float x, float y, float radius, int soft, float r, float g, float b, float a);
+
+// The outline of a circle
+void draw2d_ring(float x, float y, float radius, float thickness, float r, float g, float b, float a);
+
+// Add light instead of painting over (glows, sparks); off again for normal
+void draw2d_additive(int on);
+
 // Text in the 8x16 font at an integer scale. align: -1 left edge at x,
 // 0 centred on x, 1 right edge at x. y is the vertical centre.
 void draw2d_text(const char *s, float x, float y, float scale, int align,

@@ -9,6 +9,7 @@
 #include "settings.h"
 #include "render.h"
 #include "menu.h"
+#include "effects.h"
 #include "plat.h"
 #include "CARNAGE.H"
 #include <SDL.h>
@@ -454,7 +455,21 @@ int main(int argc, char *argv[])
 		if (menu_quit()) goto done;
 		update_hold();
 
+		static Uint64 last_frame = SDL_GetPerformanceCounter();
+		Uint64 now_frame = SDL_GetPerformanceCounter();
+		effects_update((float)(now_frame - last_frame) / SDL_GetPerformanceFrequency());
+		last_frame = now_frame;
+		int rumble_ms;
+		float rumble = effects_rumble(&rumble_ms);
+		if (rumble > 0 && pad)
+			SDL_GameControllerRumble(pad, (Uint16)(rumble * 0xFFFF), (Uint16)(rumble * 0xC000), rumble_ms);
+
 		render_game(w, h);
+		{
+			int x, y, vw, vh;
+			render_rect(w, h, &x, &y, &vw, &vh);
+			effects_draw(x, y, vw, vh, w, h);
+		}
 		menu_draw(w, h);
 		test_hooks(start, w, h);
 		SDL_GL_SwapWindow(window);

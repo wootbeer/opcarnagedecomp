@@ -238,6 +238,7 @@ void playercontrol(void)
 					char count2;
 
 					bombs--;
+					sys_event(SYS_EV_BOMB, sd[0][9] + 5, sd[0][10] + 5, 0);  // PORT: effects
 					soundplay(3, 0, sound_explo1offset, 500, 1);
 					for (count2 = 1; count2 < 18; count2++)
 						initbombshot(sd[0][9] + 5, sd[0][10] + 5, random(60) - 30, random(60) - 30, random(30) + 20);
@@ -349,6 +350,7 @@ void initplayer(i16 x, i16 y, char z)
 // lines 515-544
 void playerdeath(void)
 {
+	sys_event(SYS_EV_DEATH, sd[0][9] + (sd[0][2] >> 1), sd[0][10] + (sd[0][3] >> 1), 0);  // PORT: effects
 	obermotzcounter = 100;
 	if (supermario == 0)
 	{
@@ -399,6 +401,7 @@ void initplayershot(i16 x, i16 y)
 {
 	char count, count2;
 	i16 dx, dy;
+	sys_event(SYS_EV_FIRE, x, y, shootrotation);  // PORT: effects
 
 	for (count = 0; count < 3; count++)
 	{

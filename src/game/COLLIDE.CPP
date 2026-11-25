@@ -31,6 +31,7 @@ void playercollision(void)
 					if (sd[count][48] == 1)
 					{
 						health -= sd[count][43];
+						sys_event(SYS_EV_HURT, sd[0][9] + (sd[0][2] >> 1), sd[0][10] + (sd[0][3] >> 1), sd[count][43]);  // PORT: effects
 						blitz_red = 63;
 						blitz_blue = blitz_green = 0;
 						if (effect == 0) soundplay(4, 0, sound_ouhoffset, 800, 1);
@@ -138,6 +139,8 @@ void pshotcollision(void)
 				}
 				if (hitflag == 1)
 				{
+					sys_event(SYS_EV_HIT, pshot[count2][9] + ((pshot[count2][4] + pshot[count2][6]) >> 1),
+						pshot[count2][10] + ((pshot[count2][5] + pshot[count2][7]) >> 1), pshot[count2][1]);  // PORT: effects
 					count = nofs;
 				}
 			}
@@ -549,6 +552,7 @@ void blowupscatter3290(char num)
 // lines 564-587
 void initexplo16(i16 x, i16 y)
 {
+	sys_event(SYS_EV_EXPLODE, x + 10, y + 10, 16);  // PORT: effects
 	if (nofs < 30)
 	{
 		graphic2[nofs] = graphic[nofs] = spritebuffer + explooffset;
@@ -576,6 +580,7 @@ void initexplo16(i16 x, i16 y)
 // lines 589-612
 void initexplo32(i16 x, i16 y)
 {
+	sys_event(SYS_EV_EXPLODE, x + 20, y + 20, 32);  // PORT: effects
 	if (nofs < 32)
 	{
 		graphic2[nofs] = graphic[nofs] = spritebuffer + explo32offset;
@@ -603,6 +608,7 @@ void initexplo32(i16 x, i16 y)
 // lines 613-636
 void initbloodexplo(i16 x, i16 y)
 {
+	sys_event(SYS_EV_BLOOD, x + 16, y + 16, 32);  // PORT: effects
 	if (nofs < 32)
 	{
 		graphic2[nofs] = graphic[nofs] = spritebuffer + bloodexplooffset;
@@ -630,6 +636,7 @@ void initbloodexplo(i16 x, i16 y)
 // lines 637-660
 void initexplo10(i16 x, i16 y)
 {
+	sys_event(SYS_EV_EXPLODE, x + 5, y + 5, 10);  // PORT: effects
 	if (nofs < 20)
 	{
 		graphic2[nofs] = graphic[nofs] = aufexplo[0];

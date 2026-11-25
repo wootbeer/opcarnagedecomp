@@ -13,6 +13,7 @@
 #include "render.h"
 #include "menu.h"
 #include "touch.h"
+#include "effects.h"
 #include <jni.h>
 #include <android/keycodes.h>
 #include <android/log.h>
@@ -248,6 +249,15 @@ static void show_keyboard(JNIEnv *env, int on)
 	env->DeleteLocalRef(c);
 }
 
+// Rumble the gamepad, or the phone
+static void do_rumble(JNIEnv *env, float strength, int ms)
+{
+	jclass c = env->GetObjectClass(view);
+	jmethodID m = env->GetMethodID(c, "rumble", "(FI)V");
+	if (m) env->CallVoidMethod(view, m, (jfloat)strength, (jint)ms);
+	env->DeleteLocalRef(c);
+}
+
 static void apply_touch_settings(void)
 {
 	pthread_mutex_lock(&lock);
@@ -370,6 +380,14 @@ static void renderthread(void)
 			plat_audio_pause(hold);
 		}
 
+		static uint64_t last_frame = plat_ticks_us();
+		uint64_t now_frame = plat_ticks_us();
+		effects_update((now_frame - last_frame) / 1000000.0f);
+		last_frame = now_frame;
+		int rumble_ms;
+		float rumble = effects_rumble(&rumble_ms);
+		if (rumble > 0 && env) do_rumble(env, rumble, rumble_ms);
+
 		if (sys_textinput != keyboard_shown && env)
 		{
 			keyboard_shown = sys_textinput;
@@ -382,6 +400,11 @@ static void renderthread(void)
 			continue;
 		}
 		render_game(w, h);
+		{
+			int x, y, vw, vh;
+			render_rect(w, h, &x, &y, &vw, &vh);
+			effects_draw(x, y, vw, vh, w, h);
+		}
 		if (!menu_is_open()) touch_draw(&tv, w, h);
 		menu_draw(w, h);
 		if (!eglSwapBuffers(display, surface))

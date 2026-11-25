@@ -24,7 +24,16 @@ void settings_defaults(void)
 	settings.touch_size = 100;
 	settings.touch_opacity = 100;
 	for (int i = 0; i < PAD_NREMAP; i++) settings.map[i] = default_map[i];
+	settings.fx_muzzle = settings.fx_sparks = settings.fx_explosions = 0;
+	settings.fx_shake = settings.fx_damage = settings.rumble = 0;
 }
+
+// on/off settings saved by name
+static struct { const char *name; int *value; } flags[] = {
+	{ "fx_muzzle", &settings.fx_muzzle }, { "fx_sparks", &settings.fx_sparks },
+	{ "fx_explosions", &settings.fx_explosions }, { "fx_shake", &settings.fx_shake },
+	{ "fx_damage", &settings.fx_damage }, { "rumble", &settings.rumble } };
+#define NFLAGS (int)(sizeof flags / sizeof flags[0])
 
 static void path(char *out, size_t size)
 {
@@ -56,6 +65,11 @@ void settings_load(void)
 		else if (!strcmp(key, "touch_mode")) settings.touch_mode = v;
 		else if (!strcmp(key, "touch_size")) settings.touch_size = v;
 		else if (!strcmp(key, "touch_opacity")) settings.touch_opacity = v;
+		else if (!strncmp(key, "fx_", 3) || !strcmp(key, "rumble"))
+		{
+			for (int i = 0; i < NFLAGS; i++)
+				if (!strcmp(key, flags[i].name)) *flags[i].value = v != 0;
+		}
 		else if (!strncmp(key, "map_", 4))
 			for (int i = 0; i < PAD_NREMAP; i++)
 				if (!strcmp(key + 4, map_names[i])) settings.map[i] = v;
@@ -80,5 +94,6 @@ void settings_save(void)
 	fprintf(f, "touch_mode=%d\ntouch_size=%d\ntouch_opacity=%d\n",
 		settings.touch_mode, settings.touch_size, settings.touch_opacity);
 	for (int i = 0; i < PAD_NREMAP; i++) fprintf(f, "map_%s=%d\n", map_names[i], settings.map[i]);
+	for (int i = 0; i < NFLAGS; i++) fprintf(f, "%s=%d\n", flags[i].name, *flags[i].value);
 	fclose(f);
 }

@@ -67,6 +67,7 @@ F10, Start on a gamepad, or MENU on the touch controls opens the settings. The g
 - Volume
 - Touch controls: Auto, Always or Off. Off leaves just the MENU button (Android)
 - Touch size and opacity (Android)
+- Effects: muzzle flash, sparks, explosions (smoke, shockwave rings and glow), screen shake, damage flash and rumble. All off by Default
 - Remap Gamepad
 
 They're saved to opcarnage.ini in the game folder.

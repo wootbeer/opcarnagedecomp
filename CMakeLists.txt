@@ -57,6 +57,7 @@ set(SYS_SOURCES
 	src/sys/draw2d.cpp
 	src/sys/render.cpp
 	src/sys/menu.cpp
+	src/sys/effects.cpp
 	src/sys/plat_sdl.cpp
 	src/sys/main.cpp)
 
