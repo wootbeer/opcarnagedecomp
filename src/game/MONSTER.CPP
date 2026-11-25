@@ -401,7 +401,8 @@ void initplayershot(i16 x, i16 y)
 {
 	char count, count2;
 	i16 dx, dy;
-	sys_event(SYS_EV_FIRE, x, y, shootrotation);  // PORT: effects
+	sys_event(SYS_EV_FIRE, x + playershotoffset[supermario][shootrotation][0],
+		y + playershotoffset[supermario][shootrotation][1], shootrotation);  // PORT: effects, at the gun
 
 	for (count = 0; count < 3; count++)
 	{

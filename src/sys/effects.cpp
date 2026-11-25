@@ -138,7 +138,7 @@ static void handle(const event &e)
 		if (settings.fx_muzzle)
 		{
 			const float *d = dir8[e.value & 7];
-			glow(x + 2 + d[0] * 3, y + 2 + d[1] * 3, 5, 0.06f, 1, 0.85f, 0.45f, 0.9f);
+			glow(x + 1 + d[0] * 2, y + 1 + d[1] * 2, 5, 0.06f, 1, 0.85f, 0.45f, 0.9f);   // just past the barrel
 		}
 		break;
 	case SYS_EV_HIT:

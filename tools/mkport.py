@@ -130,7 +130,7 @@ clearhud:
                   '\t\t\t\tif (hitflag == 1)\n\t\t\t\t{\n\t\t\t\t\tsys_event(SYS_EV_HIT, pshot[count2][9] + ((pshot[count2][4] + pshot[count2][6]) >> 1),\n\t\t\t\t\t\tpshot[count2][10] + ((pshot[count2][5] + pshot[count2][7]) >> 1), pshot[count2][1]);  // PORT: effects\n', name)
     if name == 'MONSTER.CPP':
         s = patch(s, 'void initplayershot(int x, int y)\n{\n\tchar count, count2;\n\tint dx, dy;\n',
-                  'void initplayershot(int x, int y)\n{\n\tchar count, count2;\n\tint dx, dy;\n\tsys_event(SYS_EV_FIRE, x, y, shootrotation);  // PORT: effects\n', name)
+                  'void initplayershot(int x, int y)\n{\n\tchar count, count2;\n\tint dx, dy;\n\tsys_event(SYS_EV_FIRE, x + playershotoffset[supermario][shootrotation][0],\n\t\ty + playershotoffset[supermario][shootrotation][1], shootrotation);  // PORT: effects, at the gun\n', name)
         s = patch(s, '\t\t\t\t\tbombs--;\n', '\t\t\t\t\tbombs--;\n\t\t\t\t\tsys_event(SYS_EV_BOMB, sd[0][9] + 5, sd[0][10] + 5, 0);  // PORT: effects\n', name)
         s = patch(s, 'void playerdeath(void)\n{\n',
                   'void playerdeath(void)\n{\n\tsys_event(SYS_EV_DEATH, sd[0][9] + (sd[0][2] >> 1), sd[0][10] + (sd[0][3] >> 1), 0);  // PORT: effects\n', name)
