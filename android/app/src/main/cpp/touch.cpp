@@ -1,5 +1,7 @@
 // touch.cpp -- on-screen touch controls: a d-pad on the left, Fire, Bomb and
-// Weapon on the right, Esc, Pause and Menu (the settings) at the top. They
+// Weapon on the right, Esc, Pause and Menu (the settings) at the top. With
+// Touch fire on Aim stick, Fire is a stick: push it to aim and fire that way
+// while moving freely (like the right stick); a tap fires straight on. They
 // press the same virtual gamepad buttons as a real gamepad, so menus and Y/N
 // questions work too. In Auto mode they show when the screen is touched and
 // hide when a gamepad or keyboard is used; Off leaves only Menu.
@@ -27,6 +29,7 @@ static int layout_w, layout_h;
 static float textscale = 1;
 static float size_setting = 1, alpha_setting = 1;
 static int mode_setting;           // 0 Auto, 1 Always, 2 Off
+static float aim_x[10], aim_y[10];  // Aim stick: each pointer's push from Fire's centre
 static int menu_request;
 
 void touch_settings(float scale, float alpha, int mode)
@@ -127,9 +130,16 @@ void touch_event(int action, int pointer, float x, float y)
 		pointer_on[pointer] = hit(x, y);
 		if (pointer_on[pointer] == C_MENU) menu_request = 1;
 		pointer_dir[pointer] = pointer_on[pointer] == C_DPAD ? dpad_dir(x, y) : 0;
+		aim_x[pointer] = aim_y[pointer] = 0;
 		break;
 	case 2:   // ACTION_MOVE
 		if (pointer_on[pointer] == C_DPAD) pointer_dir[pointer] = dpad_dir(x, y);
+		else if (pointer_on[pointer] == C_FIRE && settings.touch_fire == TOUCH_FIRE_STICK)
+		{
+			// the aim stick: it keeps hold of the finger however far it slides
+			aim_x[pointer] = x - controls[C_FIRE].x;
+			aim_y[pointer] = y - controls[C_FIRE].y;
+		}
 		else
 		{
 			// slide from one button to another
@@ -141,11 +151,35 @@ void touch_event(int action, int pointer, float x, float y)
 	case 6:   // ACTION_POINTER_UP
 		pointer_on[pointer] = -1;
 		pointer_dir[pointer] = 0;
+		aim_x[pointer] = aim_y[pointer] = 0;
 		break;
 	case 3:   // ACTION_CANCEL
-		for (int i = 0; i < 10; i++) { pointer_on[i] = -1; pointer_dir[i] = 0; }
+		for (int i = 0; i < 10; i++) { pointer_on[i] = -1; pointer_dir[i] = 0; aim_x[i] = aim_y[i] = 0; }
 		break;
 	}
+}
+
+// The aim stick's push past a small dead zone, or 0 if it isn't pushed
+static int aim_push(float *dx, float *dy)
+{
+	*dx = *dy = 0;
+	if (settings.touch_fire != TOUCH_FIRE_STICK || !laid_out) return 0;
+	float dead = controls[C_FIRE].hw * 0.3f;
+	for (int i = 0; i < 10; i++)
+		if (pointer_on[i] == C_FIRE && aim_x[i] * aim_x[i] + aim_y[i] * aim_y[i] > dead * dead)
+		{
+			*dx = aim_x[i];
+			*dy = aim_y[i];
+			return 1;
+		}
+	return 0;
+}
+
+void touch_aim_update(void)
+{
+	float dx, dy;
+	aim_push(&dx, &dy);
+	sys_touch_aim(dx, dy);
 }
 
 unsigned touch_buttons(void)
@@ -192,10 +226,22 @@ void touch_snapshot(touch_view *out)
 		out->shape[i].label = c->label;
 		out->shape[i].show = shown(i);
 		out->shape[i].pressed = i == C_DPAD ? dirs != 0 : (held & c->bit) != 0;
-		out->shape[i].knob = i == C_DPAD;
+		out->shape[i].knob = i == C_DPAD || (i == C_FIRE && settings.touch_fire == TOUCH_FIRE_STICK);
 		float kx = (dirs & SYS_MOVE_LEFT) ? -1.0f : (dirs & SYS_MOVE_RIGHT) ? 1.0f : 0.0f;
 		float ky = (dirs & SYS_MOVE_UP) ? -1.0f : (dirs & SYS_MOVE_DOWN) ? 1.0f : 0.0f;
 		if (kx != 0 && ky != 0) { kx *= 0.7071f; ky *= 0.7071f; }
+		if (i == C_FIRE)
+		{
+			// the aim stick's knob follows the push, out to the edge
+			float dx, dy;
+			kx = ky = 0;
+			if (aim_push(&dx, &dy))
+			{
+				float d = sqrtf(dx * dx + dy * dy);
+				kx = dx / d;
+				ky = dy / d;
+			}
+		}
 		out->shape[i].knobx = c->x + kx * c->hw * 0.5f;
 		out->shape[i].knoby = c->y + ky * c->hw * 0.5f;
 		out->shape[i].knobr = c->hw * 0.42f;

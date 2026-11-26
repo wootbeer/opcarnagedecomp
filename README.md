@@ -81,6 +81,7 @@ F10, Select (Back) on a gamepad, or MENU on the touch controls opens the setting
 - Level select: Up and Down pick a level on the password screen, then Enter starts it. On by Default
 - Touch controls: Auto, Always or Off. Off leaves just the MENU button (Android)
 - Touch size and opacity (Android)
+- Touch fire (Android): Default, or Aim stick. With Aim stick the Fire button is a stick: push it any way to aim and fire that way while you move freely with the d-pad. A tap fires straight on
 - About: the version and where the project lives
 - Share log (Android): sends the game's log, to help fix problems on your phone. Also on the app icon's long-press menu, and offered after a crash
 - Cheats: God mode, Unlimited ammo, Unlimited bombs, Always power weapons, Always triple, Always shield, Always killer. All off by Default. They can be on together

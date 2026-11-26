@@ -9,6 +9,7 @@ Unreleased
 - Widescreen: the weapon name and health bar get the same drop shadow as the rest of the status line
 - Lava glow colours the enemies a little less
 - Effects pages regrouped: Bloom, Heat shimmer and Ambient occlusion moved there from Picture; marks and small extras on More effects. Shots no longer shake the screen
+- Android: Touch fire setting. Aim stick turns the Fire button into a stick that aims and fires while you move
 - HUD setting: Minimal, like gotandroid. Health on top (with Electric crackle), then weapon and ammo, lives and bombs, the power-up, small in the top left; the score in the top right
 - Controls: Left and Right stick sensitivity
 - About page in the settings. Version 0.3.0 (Android reads its version from src/sys/version.h)

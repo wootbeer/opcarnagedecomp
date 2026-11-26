@@ -41,6 +41,7 @@ static const char *const impact_names[] = { "Off", "On", "Carnage" };
 static const char *const reverb_names[] = { "Off", "Low", "Medium", "High" };
 static const char *const onoff_names[] = { "Off", "On" };
 static const char *const touch_names[] = { "Auto", "Always", "Off" };
+static const char *const touch_fire_names[] = { "Default", "Aim stick" };
 static const char *const filter_names[] = { "Off", "LCD", "CRT", "CRT curved", "Scanlines", "Smooth (xBR)" };
 static const char *const bloom_names[] = { "Off", "Low", "Medium", "High", "Very high" };
 static const char *const color_names[] = { "Default", "Vivid", "Warm", "Cool", "Cinematic", "Muted", "By sector" };
@@ -120,6 +121,7 @@ static void build(void)
 		choice("Level select", &settings.level_select, onoff_names, 2);
 #ifdef __ANDROID__
 		choice("Touch controls", &settings.touch_mode, touch_names, TOUCH_COUNT);
+		choice("Touch fire", &settings.touch_fire, touch_fire_names, TOUCH_FIRE_COUNT);
 		number("Touch size", &settings.touch_size, 50, 10, 16);
 		number("Touch opacity", &settings.touch_opacity, 25, 25, 8);
 		if (nrates > 1)
@@ -256,6 +258,7 @@ static void build(void)
 		action("Back", DO_BACK);
 	}
 	(void)touch_names;
+	(void)touch_fire_names;
 }
 
 // the index of a number row's current value

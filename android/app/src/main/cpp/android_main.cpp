@@ -397,6 +397,8 @@ static void renderthread(void)
 		sys_pad pad = padstate;
 		int havepad = pad_connected;
 		unsigned touched = sys_textinput || menu_is_open() ? 0 : touch_buttons();
+		if (sys_textinput || menu_is_open()) sys_touch_aim(0, 0);
+		else touch_aim_update();
 		touch_view tv;
 		touch_snapshot(&tv);
 		if (sys_textinput) tv.visible = 0;

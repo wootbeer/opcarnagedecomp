@@ -26,6 +26,7 @@ struct touch_view
 void touch_layout(int w, int h, float density);
 void touch_event(int action, int pointer, float x, float y);  // MotionEvent actions
 unsigned touch_buttons(void);
+void touch_aim_update(void);   // the Aim stick's push to sys_touch_aim
 void touch_set_visible(int visible);
 void touch_snapshot(touch_view *out);
 int touch_menu_requested(void);   // the MENU button was pressed (reading clears it)

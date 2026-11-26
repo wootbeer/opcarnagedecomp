@@ -22,6 +22,7 @@ void settings_defaults(void)
 	settings.widescreen = WIDE_OFF;
 	settings.volume = 100;
 	settings.touch_mode = TOUCH_AUTO;
+	settings.touch_fire = TOUCH_FIRE_BUTTON;
 	settings.refresh_hz = 0;
 	settings.touch_size = 100;
 	settings.touch_opacity = 100;
@@ -102,6 +103,7 @@ void settings_load(void)
 		else if (!strcmp(key, "hud")) settings.hud = v;
 		else if (!strcmp(key, "volume")) settings.volume = v;
 		else if (!strcmp(key, "touch_mode")) settings.touch_mode = v;
+		else if (!strcmp(key, "touch_fire")) settings.touch_fire = v;
 		else if (!strcmp(key, "refresh_hz")) settings.refresh_hz = v;
 		else if (!strcmp(key, "touch_size")) settings.touch_size = v;
 		else if (!strcmp(key, "touch_opacity")) settings.touch_opacity = v;
@@ -136,6 +138,7 @@ void settings_load(void)
 	clamp(&settings.hud, 0, HUD_COUNT - 1);
 	clamp(&settings.volume, 0, 100);
 	clamp(&settings.touch_mode, 0, TOUCH_COUNT - 1);
+	clamp(&settings.touch_fire, 0, TOUCH_FIRE_COUNT - 1);
 	clamp(&settings.touch_size, 25, 300);
 	clamp(&settings.touch_opacity, 0, 400);
 	clamp(&settings.refresh_hz, 0, 1000);
@@ -177,7 +180,7 @@ void settings_save(void)
 	fprintf(f, "music_volume=%d\nfx_volume=%d\nvoice_volume=%d\nfx_lighting=%d\naim_stick=%d\ndead_zone=%d\n",
 		settings.music_volume, settings.fx_volume, settings.voice_volume, settings.fx_lighting,
 		settings.aim_stick, settings.dead_zone);
-	fprintf(f, "fx_intensity=%d\nleft_sens=%d\nright_sens=%d\nhud=%d\n", settings.fx_intensity, settings.left_sens, settings.right_sens, settings.hud);
+	fprintf(f, "fx_intensity=%d\nleft_sens=%d\nright_sens=%d\nhud=%d\ntouch_fire=%d\n", settings.fx_intensity, settings.left_sens, settings.right_sens, settings.hud, settings.touch_fire);
 	int ok = fflush(f) == 0 && !ferror(f);
 	fclose(f);
 	if (!ok) { remove(temp); return; }

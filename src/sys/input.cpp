@@ -21,7 +21,7 @@ void sys_send_key(int index, int down)
 
 // ---- aiming (Controls) ------------------------------------------------------
 
-static volatile int pad_aim = -1, pad_fire, mouse_aim = -1, mouse_fire;
+static volatile int pad_aim = -1, pad_fire, mouse_aim = -1, mouse_fire, touch_aim = -1;
 static volatile int game_paused;
 
 void sys_game_paused(int on)
@@ -45,15 +45,24 @@ void sys_mouse_aim(float dx, float dy, int fire)
 	mouse_fire = fire;
 }
 
+// Touch fire as an aim stick: the way it's pushed, or no push (dx = dy = 0)
+void sys_touch_aim(float dx, float dy)
+{
+	touch_aim = dx == 0 && dy == 0 ? -1 : aim_from(dx, dy);
+}
+
 int sys_aim_dir(void)
 {
-	int d = pad_aim;
-	return d >= 0 ? d : mouse_aim;
+	if (pad_aim >= 0) return pad_aim;
+	if (touch_aim >= 0) return touch_aim;
+	return mouse_aim;
 }
 
 int sys_aim_fires(void)
 {
-	return pad_aim >= 0 ? pad_fire : mouse_fire;
+	if (pad_aim >= 0) return pad_fire;
+	if (touch_aim >= 0) return 1;
+	return mouse_fire;
 }
 
 int sys_shot_dir(int shootrotation)

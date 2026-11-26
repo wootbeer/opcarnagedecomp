@@ -27,6 +27,7 @@ enum { REVERB_OFF, REVERB_LOW, REVERB_MEDIUM, REVERB_HIGH, REVERB_COUNT };
 enum { WIDE_OFF, WIDE_16_9, WIDE_FULL, WIDE_COUNT };
 enum { HUD_DEFAULT, HUD_MINIMAL, HUD_COUNT };
 enum { TOUCH_AUTO, TOUCH_ALWAYS, TOUCH_OFF, TOUCH_COUNT };
+enum { TOUCH_FIRE_BUTTON, TOUCH_FIRE_STICK, TOUCH_FIRE_COUNT };
 enum { FILTER_OFF, FILTER_LCD, FILTER_CRT, FILTER_CRT_CURVED, FILTER_SCANLINES, FILTER_XBR, FILTER_COUNT };
 enum { BLOOM_OFF, BLOOM_LOW, BLOOM_MEDIUM, BLOOM_HIGH, BLOOM_VERY_HIGH, BLOOM_COUNT };
 enum { COLOR_DEFAULT, COLOR_VIVID, COLOR_WARM, COLOR_COOL, COLOR_CINEMATIC, COLOR_MUTED, COLOR_SECTOR, COLOR_COUNT };
@@ -41,6 +42,7 @@ struct sys_settings_t
 	int touch_mode;      // TOUCH_*, Android
 	int touch_size;      // percent
 	int touch_opacity;   // percent
+	int touch_fire;      // TOUCH_FIRE_*: the Fire button, or a stick that aims and fires
 	int refresh_hz;      // Android: the screen's refresh rate to ask for, 0 Default (the system picks)
 	int map[PAD_NREMAP]; // ACT_* for each remappable button
 	// Controls

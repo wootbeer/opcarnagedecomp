@@ -91,6 +91,7 @@ void sys_pad_update(const sys_pad *pad, unsigned touch);
 // Mouse aim (PC): from the player toward the pointer, in game pixels; 0, 0
 // for none. fire: the button is held.
 void sys_mouse_aim(float dx, float dy, int fire);
+void sys_touch_aim(float dx, float dy);   // Touch fire Aim stick: its push, 0, 0 for none
 
 // Sound card
 void sys_audio_open(void);
