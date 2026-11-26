@@ -1,8 +1,8 @@
 Changelog
 =========
 
-Unreleased
-----------
+0.3.1
+-----
 - Gamepad: the A that picks Resume in the settings no longer also goes to the game (it could answer Yes to the quit question)
 - Sound: Gunfire and Explosions levels of their own. Sound effects covers the rest. The Heavy impacts booms follow them too (the kick under shots with Gunfire, the booms under explosions and bombs with Explosions)
 

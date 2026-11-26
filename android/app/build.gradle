@@ -18,7 +18,7 @@ android {
 		minSdkVersion 21
 		targetSdkVersion 31
 		// Bump versionCode on every release; versionName comes from src/sys/version.h
-		versionCode 3
+		versionCode 4
 		versionName((file("../../src/sys/version.h").text =~ /CARNAGE_VERSION "([^"]+)"/)[0][1])
 		externalNativeBuild {
 			cmake {
