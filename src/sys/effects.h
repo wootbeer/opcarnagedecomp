@@ -25,6 +25,11 @@ int effects_room_changed(void);
 // the scorch, blood and dirt made since the last call, to add to the kept
 // layer (premultiplied alpha)
 void effects_draw_decals(void);
+// Electric crackle (additive, draw2d begun): little arcs around the player's
+// plasma shots and along the health bar. Game pixel (gx, gy) is drawn at
+// (ox + gx * sx, oy + gy * sy).
+void effects_draw_crackle(float ox, float oy, float sx, float sy, int shots, int bar);
+
 // this frame's lights, added up on black
 void effects_draw_lights(void);
 // the hit flash: white boxes over the sprites just hit (render.cpp keeps them

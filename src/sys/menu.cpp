@@ -153,6 +153,7 @@ static void build(void)
 		choice("Lighting", &settings.fx_lighting, light_names, LIGHT_COUNT);
 		choice("Hit flash", &settings.fx_hitflash, onoff_names, 2);
 		choice("Gore and debris", &settings.fx_gore, onoff_names, 2);
+		choice("Electric crackle", &settings.fx_crackle, onoff_names, 2);
 		action("All On", DO_ALL_ON);
 		action("All Off", DO_ALL_OFF);
 		action("Back", DO_BACK);
@@ -259,7 +260,7 @@ static void activate(item *it)
 	case DO_ALL_OFF:
 		settings.fx_muzzle = settings.fx_sparks = settings.fx_explosions = settings.fx_shake =
 			settings.fx_damage = settings.rumble = settings.fx_decals = settings.fx_shadows =
-			settings.fx_lighting = settings.fx_hitflash = settings.fx_gore = it->action == DO_ALL_ON;
+			settings.fx_lighting = settings.fx_hitflash = settings.fx_gore = settings.fx_crackle = it->action == DO_ALL_ON;
 		changed = 1;
 		settings_save();
 		break;

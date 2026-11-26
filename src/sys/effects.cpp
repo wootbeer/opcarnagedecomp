@@ -7,6 +7,7 @@
 #include "sys.h"
 #include "settings.h"
 #include "CARNAGE.H"
+#include "plat.h"
 #include <atomic>
 #include <math.h>
 #include <stdlib.h>
@@ -728,5 +729,77 @@ void effects_draw_flashes(void)
 		const flash *f = &flashes[i];
 		float a = 1 - f->age / 0.08f;
 		draw2d_box(f->x + f->w / 2, f->y + f->h / 2, f->w / 2, f->h / 2, 0, 1, 1, 1, a);
+	}
+}
+
+// ---- Electric crackle ----------------------------------------------------------
+
+static unsigned crackle_seed;
+static float crand(void)   // the same arcs for a few frames, new ones 25 times a second
+{
+	crackle_seed = crackle_seed * 1103515245u + 12345u;
+	return (crackle_seed >> 9 & 0xFFFF) / 65536.0f;
+}
+
+static float c_ox, c_oy, c_sx, c_sy;
+
+static void cpixel(float gx, float gy, float r, float g, float b, float a)
+{
+	float fx = floorf(gx), fy = floorf(gy);
+	draw2d_rect(c_ox + fx * c_sx, c_oy + fy * c_sy, c_ox + (fx + 1) * c_sx, c_oy + (fy + 1) * c_sy, r, g, b, a);
+}
+
+// A jagged line of pixels, sometimes forking
+static void arc(float x, float y, float angle, int len, float r, float g, float b, float a, int fork)
+{
+	float dx = cosf(angle), dy = sinf(angle), off = 0;
+	for (int i = 0; i < len; i++)
+	{
+		x += dx;
+		y += dy;
+		float step = crand();
+		off += step < 0.33f ? -1 : step > 0.66f ? 1 : 0;
+		if (off > 2) off = 2;
+		if (off < -2) off = -2;
+		float t = 1 - i / (float)len * 0.6f;
+		// white hot along the middle, the colour at the ends
+		float w = 1 - i / (float)len;
+		cpixel(x - dy * off, y + dx * off, r + (1 - r) * w * 0.6f, g + (1 - g) * w * 0.6f, b + (1 - b) * w * 0.6f, a * t);
+		if (fork && i == len / 2 && crand() < 0.35f)
+			arc(x - dy * off, y + dx * off, angle + (crand() < 0.5f ? -0.9f : 0.9f), len / 2, r, g, b, a * 0.7f, 0);
+	}
+}
+
+void effects_draw_crackle(float ox, float oy, float sx, float sy, int shots, int bar)
+{
+	if (!settings.fx_crackle || sys_hold) return;
+	c_ox = ox; c_oy = oy; c_sx = sx; c_sy = sy;
+	crackle_seed = (unsigned)(plat_ticks_us() / 40000) * 2654435761u + 1;
+	float k = settings.reduce_flash ? 0.5f : 1;
+	if (shots)
+	{
+		int n = nofpshot;
+		if (n > 20) n = 20;
+		for (int i = 0; i < n; i++)
+		{
+			int type = pshot[i][1], w = pshot[i][2], h = pshot[i][3];
+			if ((type != 2 && type != 5) || w <= 0 || w > 64) continue;   // plasma and the super plasma beam
+			float chance = type == 5 ? 0.6f : 0.3f;
+			float cx = pshot[i][9] + w / 2.0f, cy = pshot[i][10] + h / 2.0f;
+			float r, g, b;
+			shot_colour((int)cx, (int)cy, &r, &g, &b);
+			for (int j = 0; j < (type == 5 ? 2 : 1); j++)
+			{
+				if (crand() > chance) continue;
+				float angle = crand() * 6.2832f, start = w / 2.0f;
+				arc(cx + cosf(angle) * start, cy + sinf(angle) * start, angle, 3 + (int)(crand() * (type == 5 ? 7 : 4)), r, g, b, 0.7f * k, 1);
+			}
+		}
+	}
+	if (bar && health > 0 && crand() < 0.22f)
+	{
+		// along the health bar (x 118 on, 8 pixels for each point, rows 192-199)
+		float end = 118 + health * 8.0f, from = 118 + crand() * (end - 124);
+		arc(from, 195 + crand() * 2, crand() < 0.5f ? 0 : 3.1416f, 4 + (int)(crand() * 7), 0.55f, 1, 0.6f, 0.55f * k, 1);
 	}
 }

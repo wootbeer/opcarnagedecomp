@@ -637,6 +637,16 @@ static void draw_hud(int w, int h, int x, int vw)
 		}
 	glDisable(GL_BLEND);
 	glViewport(0, 0, w, h);
+	if (settings.fx_crackle)
+	{
+		// the health bar's crackle, where the middle part went
+		int width = (int)((210 - 96) * pw + 0.5f), left = x + (vw - width) / 2;
+		draw2d_begin(w, h);
+		draw2d_additive(1);
+		effects_draw_crackle(left - 96 * pw, top - 192 * ph, pw, ph, 0, 1);
+		draw2d_additive(0);
+		draw2d_end();
+	}
 }
 
 void render_game(int w, int h)
@@ -751,5 +761,15 @@ void render_game(int w, int h)
 
 	glViewport(0, 0, w, h);
 	effects_draw(x, y, vw, vh, w, h);
+	if (settings.fx_crackle && sys_videomode == 0x13 && sys_playfield_on)
+	{
+		float shx, shy;
+		effects_shake(&shx, &shy);
+		draw2d_begin(w, h);
+		draw2d_additive(1);
+		effects_draw_crackle(x + shx * vw / 320, y + shy * vh / 200, vw / 320.0f, vh / 200.0f, 1, !wide);
+		draw2d_additive(0);
+		draw2d_end();
+	}
 	if (wide) draw_hud(w, h, x, vw);
 }

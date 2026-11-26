@@ -30,7 +30,7 @@ void settings_defaults(void)
 	settings.dead_zone = 35;
 	settings.fx_muzzle = settings.fx_sparks = settings.fx_explosions = 0;
 	settings.fx_shake = settings.fx_damage = settings.rumble = 0;
-	settings.fx_decals = settings.fx_shadows = settings.fx_hitflash = settings.fx_gore = 0;
+	settings.fx_decals = settings.fx_shadows = settings.fx_hitflash = settings.fx_gore = settings.fx_crackle = 0;
 	settings.fx_lighting = LIGHT_OFF;
 	settings.fx_intensity = INTENSITY_NORMAL;
 	settings.skip_waits = 1;
@@ -55,7 +55,7 @@ static struct { const char *name; int *value; } flags[] = {
 	{ "stereo", &settings.stereo }, { "bass", &settings.bass },
 	{ "fx_decals", &settings.fx_decals }, { "fx_shadows", &settings.fx_shadows },
 	{ "fx_hitflash", &settings.fx_hitflash }, { "fx_gore", &settings.fx_gore },
-	{ "aim16", &settings.aim16 }, { "swap_sticks", &settings.swap_sticks }, { "mouse_aim", &settings.mouse_aim } };
+	{ "fx_crackle", &settings.fx_crackle }, { "aim16", &settings.aim16 }, { "swap_sticks", &settings.swap_sticks }, { "mouse_aim", &settings.mouse_aim } };
 #define NFLAGS (int)(sizeof flags / sizeof flags[0])
 
 static void path(char *out, size_t size)
