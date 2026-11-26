@@ -142,7 +142,8 @@ void pshotcollision(void)
 				{
 					sys_event(SYS_EV_HIT, pshot[count2][9] + ((pshot[count2][4] + pshot[count2][6]) >> 1),
 						pshot[count2][10] + ((pshot[count2][5] + pshot[count2][7]) >> 1), sd[count][45]);  // PORT: effects (value: how it blows up, 25 = blood)
-					if (sd[count][1] != 20 && sd[count][1] != 22)  // not the wall turrets: their sprites carry a piece of the wall
+					// enemies that take damage; not explosions, shots, the spawn tunnels, or the wall turrets (their sprites carry a piece of the wall)
+					if (sd[count][49] == 1 && sd[count][1] > 5 && sd[count][1] != 10 && sd[count][1] != 20 && sd[count][1] != 22)
 						sys_hit_flash(count);  // PORT: effects, hit flash
 					count = nofs;
 				}

@@ -254,11 +254,11 @@ static void handle(const event &e)
 		{
 			const float *d = dir8[e.value & 7];
 			// shots start partway along the gun; the barrel ends about 6 pixels on
-			glow(x + 1 + d[0] * 7, y + 1 + d[1] * 7, 5, 0.06f, 1, 0.85f, 0.45f, 0.9f);
+			glow(x + 1 + d[0] * 7, y + 1 + d[1] * 7, 4.5f, 0.06f, 1, 0.8f, 0.42f, 0.7f);
 		}
 		{
 			const float *d = dir8[e.value & 7];
-			light(x + 1 + d[0] * 7, y + 1 + d[1] * 7, 22, 0.07f, 1, 0.8f, 0.45f, 0.8f);
+			light(x + 1 + d[0] * 7, y + 1 + d[1] * 7, 20, 0.07f, 1, 0.78f, 0.42f, 0.6f);
 		}
 		break;
 	case SYS_EV_HIT:
@@ -277,7 +277,9 @@ static void handle(const event &e)
 			if (flesh)
 			{
 				spurt(x, y, dx, dy, 7, 70);
-				mist(P_MIST, x + dx * 2, y + dy * 2, 12, 45, 0.55f, 0.02f, 0.02f);
+				spurt(x, y, 0, 0, 6, 60);   // and some every way
+				mist(P_MIST, x + dx * 2, y + dy * 2, 18, 50, 0.55f, 0.02f, 0.02f);
+				if (rand() % 2) add_decal(D_BLOOD, x + frand(-8, 8), y + frand(-8, 8), 0.3f);
 				add_decal(D_BLOOD, x + dx * 5, y + dy * 5, 0.4f);
 			}
 			else
@@ -720,10 +722,15 @@ void effects_draw_lights(void)
 		int type = pshot[i][1], w = pshot[i][2], h = pshot[i][3];
 		if (type == 6 || w <= 0 || w > 64) continue;   // bombs don't glow
 		int cx = pshot[i][9] + w / 2, cy = pshot[i][10] + h / 2;
-		float r, g, b;
-		shot_colour(cx, cy, &r, &g, &b);
-		float radius = 10 + w * 0.8f;
-		draw2d_dot((float)cx, (float)cy, radius, 1, r, g, b, 0.55f * k);
+		float r, g, b, a = 0.55f, radius = 10 + w * 0.8f;
+		if (type == 1)
+		{
+			// the cannon's shots swap between yellow and orange every frame:
+			// light them with the steady colour between, a little softer
+			r = 1; g = 0.72f; b = 0.32f; a = 0.4f; radius = 9;
+		}
+		else shot_colour(cx, cy, &r, &g, &b);
+		draw2d_dot((float)cx, (float)cy, radius, 1, r, g, b, a * k);
 	}
 	// Dark: a little light around the player so the way ahead shows
 	if (settings.fx_lighting == LIGHT_DARK && sd[0][2] > 0)
@@ -787,11 +794,22 @@ void effects_draw_crackle(float ox, float oy, float sx, float sy, int shots, int
 			float cx = pshot[i][9] + w / 2.0f, cy = pshot[i][10] + h / 2.0f;
 			float r, g, b;
 			shot_colour((int)cx, (int)cy, &r, &g, &b);
-			for (int j = 0; j < (type == 5 ? 2 : 1); j++)
+			if (type == 2)
+			{
+				// plasma: a few sparkling pixels close around it
+				for (int j = 0; j < 3; j++)
+				{
+					if (crand() > chance) continue;
+					float angle = crand() * 6.2832f, d = w / 2.0f + 1 + crand() * 3;
+					cpixel(cx + cosf(angle) * d, cy + sinf(angle) * d, r + (1 - r) * 0.5f, g + (1 - g) * 0.5f, b + (1 - b) * 0.5f, 0.85f * k);
+				}
+				continue;
+			}
+			for (int j = 0; j < 2; j++)
 			{
 				if (crand() > chance) continue;
-				float angle = crand() * 6.2832f, start = w / 2.0f;
-				arc(cx + cosf(angle) * start, cy + sinf(angle) * start, angle, 4 + (int)(crand() * (type == 5 ? 8 : 5)), r, g, b, 0.85f * k, 1);
+				float angle = crand() * 6.2832f, start = w / 2.0f - 2;
+				arc(cx + cosf(angle) * start, cy + sinf(angle) * start, angle, 3 + (int)(crand() * 6), r, g, b, 0.85f * k, 1);
 			}
 		}
 	}

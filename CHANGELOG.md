@@ -10,7 +10,9 @@ Unreleased
 - Accessibility: Reduce flashing and Reduce motion
 - Widescreen: the rooms fill a 16:9 or wider screen, with the status line on top
 - Electric crackle on plasma shots and the health bar
-- Hit flash turns only the enemy that was hit white, not the walls or spawn tunnels around it
+- Hit flash turns only the enemy that was hit white, not the walls or spawn tunnels around it, and not explosions or shots
+- Softer, steadier glow and light around the cannon's shots and muzzle; plasma shots sparkle instead of arcing; the super beam's arcs are shorter
+- Flesh enemies throw more blood about when hit
 - The mega bomb's second shockwave starts a moment later but is faster, catching up with the first
 - Machines leave more debris, and big ones throw bigger bits farther, past their crater. The bits stay on the floor as scrap
 - Effects Intensity: Normal or Carnage (more of everything, recoil, a hit stop on big kills)
