@@ -11,6 +11,9 @@
 void effects_update(float dt);
 void effects_draw(int x, int y, int vw, int vh, int w, int h);
 
+// Seconds of effects time; stops while the game is held or paused
+double effects_clock(void);
+
 // Screen shake for this frame, in game pixels
 void effects_shake(float *dx, float *dy);
 

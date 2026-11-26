@@ -51,6 +51,7 @@ extern volatile int sys_textinput;
 // Carnage: hold the game this many ms after the next frame is shown (a hit
 // stop); flipscreen does it
 extern volatile int sys_hitstop_ms;
+extern volatile unsigned sys_frames_shown;   // counts the game's frames (the effects freeze when it stops)
 void sys_frame_shown(void);
 
 // 1 while the game shows its rooms (see sys_playfield in compat.h), for Widescreen

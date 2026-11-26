@@ -81,6 +81,12 @@ static popup popups[16];
 static int npopups;
 
 static float shake_amount, shake_x, shake_y;
+static double clock_s;   // effects time: stops with the game
+
+double effects_clock(void)
+{
+	return clock_s;
+}
 static float quake;   // seconds of the mega bomb's long shake left
 static float recoil_x, recoil_y;   // Carnage: the picture kicks back from each shot
 static float damage_flash;
@@ -531,6 +537,15 @@ void effects_update(float dt)
 	}
 	ev_tail.store(t, std::memory_order_release);
 	if (sys_hold) dt = 0;   // frozen with the game
+
+	// the game's own pause (and other waits) just stops showing new frames:
+	// freeze too once none has come for a moment (longer than a hit stop)
+	static unsigned last_frames;
+	static float still;
+	if (sys_frames_shown != last_frames) { last_frames = sys_frames_shown; still = 0; }
+	else still += dt;
+	if (still > 0.2f) dt = 0;
+	if (dt > 0) clock_s += dt > 0.1f ? 0.1f : dt;
 	if (dt > 0.1f) dt = 0.1f;
 
 	int n = 0;
@@ -960,7 +975,7 @@ void effects_draw_crackle(float ox, float oy, float sx, float sy, int shots, int
 {
 	if (!settings.fx_crackle || sys_hold) return;
 	c_ox = ox; c_oy = oy; c_sx = sx; c_sy = sy;
-	crackle_seed = (unsigned)(plat_ticks_us() / 40000) * 2654435761u + 1;
+	crackle_seed = (unsigned)(clock_s * 25) * 2654435761u + 1;
 	float k = settings.reduce_flash ? 0.5f : 1;
 	if (shots)
 	{

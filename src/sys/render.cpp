@@ -685,9 +685,8 @@ static GLuint compose(int wide)
 	glUniform1f(glGetUniformLocation(p, "Ambient"), settings.fx_lighting == LIGHT_DARK ? 0.72f : 1.0f);
 	glUniform1i(glGetUniformLocation(p, "Occlusion"), 3);
 	glUniform1f(glGetUniformLocation(p, "UseAO"), settings.ao ? 1.0f : 0.0f);
-	static uint64_t shimmer_start = plat_ticks_us();
 	glUniform1f(glGetUniformLocation(p, "Shimmer"),
-		settings.shimmer ? 0.001f + (float)((plat_ticks_us() - shimmer_start) % 600000000ull) / 1e6f : 0.0f);
+		settings.shimmer ? 0.001f + (float)fmod(effects_clock(), 600.0) : 0.0f);
 	if (settings.ao) update_occlusion();
 	glActiveTexture(GL_TEXTURE3);
 	glBindTexture(GL_TEXTURE_2D, tex_occlusion);

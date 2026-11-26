@@ -17,8 +17,11 @@ volatile int sys_hold;
 volatile int sys_playfield_on;
 volatile int sys_hitstop_ms;
 
+volatile unsigned sys_frames_shown;
+
 void sys_frame_shown(void)
 {
+	sys_frames_shown++;
 	int ms = sys_hitstop_ms;
 	if (ms > 0)
 	{
