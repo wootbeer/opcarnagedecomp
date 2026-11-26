@@ -75,7 +75,7 @@ static void add_decal(int kind, float x, float y, float size, float dx = 0, floa
 	decals[ndecals++] = { kind, x, y, size, dx, dy };
 }
 
-// Score popups: points floating up where an enemy died
+// Score popups: points floating up where an enemy died (bosses big and flashing gold)
 struct popup { float x, y, age; int points; };
 static popup popups[16];
 static int npopups;
@@ -728,13 +728,20 @@ void effects_draw(int x, int y, int vw, int vh, int w, int h)
 		for (int c = 0; c < len; c++)
 		{
 			unsigned bits = digits[text[c] - '0'];
-			float r = 1, g = 0.9f, b = 0.35f;
-			if (big == 2)   // bosses: rainbow
-			{
-				float h = q->age * 6 + c * 0.8f;
-				r = 0.5f + 0.5f * sinf(h); g = 0.5f + 0.5f * sinf(h + 2.1f); b = 0.5f + 0.5f * sinf(h + 4.2f);
-			}
+			// bosses: big and hot, gold like the game's own score digits,
+			// yellow-white at the top to orange underneath, flashing bright
+			float flash = big == 2 ? 0.5f + 0.5f * sinf(q->age * 18) : 0;
 			for (int row = 0; row < 5; row++)
+			{
+				float r = 1, g = 0.9f, b = 0.35f;
+				if (big == 2)
+				{
+					float down = row / 4.0f;
+					g = 0.95f - 0.5f * down;
+					b = 0.45f - 0.4f * down;
+					g += (1 - g) * flash * 0.6f;
+					b += (1 - b) * flash * 0.6f;
+				}
 				for (int col = 0; col < 3; col++)
 					if (bits >> (14 - row * 3 - col) & 1)
 					{
@@ -742,6 +749,7 @@ void effects_draw(int x, int y, int vw, int vh, int w, int h)
 						pixel(px + 1, py + 1, big, 0, 0, 0, a * 0.6f);   // a shadow
 						pixel(px, py, big, r, g, b, a);
 					}
+			}
 		}
 	}
 	if (damage_flash > 0)
