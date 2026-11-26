@@ -39,7 +39,7 @@ static void (*audio_fill)(short *out, int n);
 
 static void SDLCALL audio_callback(void *unused, Uint8 *stream, int len)
 {
-	audio_fill((short *)stream, len / 2);
+	audio_fill((short *)stream, len / 4);
 }
 
 int plat_audio_open(int freq, void (*fill)(short *out, int n))
@@ -50,7 +50,7 @@ int plat_audio_open(int freq, void (*fill)(short *out, int n))
 	SDL_zero(want);
 	want.freq = freq;
 	want.format = AUDIO_S16SYS;
-	want.channels = 1;
+	want.channels = 2;
 	want.samples = 256;
 	want.callback = audio_callback;
 	device = SDL_OpenAudioDevice(NULL, 0, &want, &have, 0);

@@ -34,7 +34,7 @@ void playercollision(void)
 						sys_event(SYS_EV_HURT, sd[0][9] + (sd[0][2] >> 1), sd[0][10] + (sd[0][3] >> 1), sd[count][43]);  // PORT: effects
 						blitz_red = 63;
 						blitz_blue = blitz_green = 0;
-						if (effect == 0) soundplay(4, 0, sound_ouhoffset, 800, 1);
+						if (effect == 0) soundplay_at(sd[0][9] + (sd[0][2] >> 1), 4, 0, sound_ouhoffset, 800, 1);  // PORT: stereo
 						if (health <= 0)
 						{
 
@@ -95,6 +95,7 @@ void pshotcollision(void)
 					{
 						if (playershotgraphic2[count2] == spritebuffer + bomboffset)
 						{
+							sys_event(SYS_EV_EXPLODE, pshot[count2][9] + 3, pshot[count2][10] + 3, 32);  // PORT: effects
 							soundplay(3, 0, sound_explo2offset, 500, 1);
 							playershotgraphic2[count2] = playershotgraphic[count2] = spritebuffer + explo32offset;
 							pshot[count2][2] = pshot[count2][3] = 40;
@@ -114,7 +115,7 @@ void pshotcollision(void)
 						blitz_blue = blitz_red = blitz_green = 63;
 						if (effect != 3)
 							initexplo10(pshot[count2][9] + random(20) - 10, pshot[count2][10] + random(20) - 10);
-						if (effect == 0) soundplay(4, 0, sound_yehaoffset, 500, 1);
+						if (effect == 0) soundplay_at(sd[0][9] + (sd[0][2] >> 1), 4, 0, sound_yehaoffset, 500, 1);  // PORT: stereo
 					}
 					if (sd[count][45] == 99 && pshot[count2][1] == 6)
 					{
@@ -134,7 +135,7 @@ void pshotcollision(void)
 					else if (pshot[count2][1] == 3 && sd[count][1] == 12 && sd[count][38] == 0)
 					{
 						initfire(count, sd[count][9] + ((16 - sd[count][2]) >> 1), sd[count][10] + ((12 - sd[count][3]) >> 1));
-						soundplay(3, 0, sound_knisteroffset, 750, 0);
+						soundplay_at(sd[count][9] + (sd[count][2] >> 1), 3, 0, sound_knisteroffset, 750, 0);  // PORT: stereo
 					}
 				}
 				if (hitflag == 1)
@@ -205,6 +206,7 @@ void pshotwallcollision(void)
 				}
 				else if (playershotgraphic2[count] == spritebuffer + bomboffset)
 				{
+					sys_event(SYS_EV_EXPLODE, pshot[count][9] + 3, pshot[count][10] + 3, 32);  // PORT: effects
 					soundplay(3, 0, sound_explo2offset, 500, 1);
 
 					playershotgraphic2[count] = playershotgraphic[count] = spritebuffer + explo32offset;
@@ -390,7 +392,7 @@ void splitterblowup(char num)
 	blitz_red = 63;
 	blitz_green = 63;
 	blitz_blue = 63;
-	soundplay(3, 0, sound_splitteroffset, 500, 1);
+	soundplay_at(sd[num][9] + (sd[num][2] >> 1), 3, 0, sound_splitteroffset, 500, 1);  // PORT: stereo
 	sd[num][0] = 3;
 	sd[num][1] = 4;
 	sd[num][11] = 0;
@@ -406,7 +408,7 @@ void burnblowup(i16 x, i16 y)
 {
 	graphic[nofs] = graphic2[nofs] = spritebuffer + flameoffset;
 	graphicsize[nofs] = 196;
-	soundplay(3, 0, sound_knisteroffset, 750, 4);
+	soundplay_at(x, 3, 0, sound_knisteroffset, 750, 4);  // PORT: stereo
 	sd[nofs][0] = 9;
 	sd[nofs][1] = 3;
 	sd[nofs][2] = 12; sd[nofs][3] = 16;
@@ -435,7 +437,7 @@ void blowup4(char num)
 // lines 453-476
 void blowup16(char num)
 {
-	soundplay(3, 0, sound_explo1offset, 500, 1);
+	soundplay_at(sd[num][9] + (sd[num][2] >> 1), 3, 0, sound_explo1offset, 500, 1);  // PORT: stereo
 	sd[num][9] += (sd[num][2] - 20) / 2;
 	sd[num][10] += (sd[num][3] - 20) / 2;
 	graphic2[num] = graphic[num] = spritebuffer + explooffset;
@@ -462,8 +464,8 @@ void blowupblood(char num)
 	char a;
 
 	a = random(3);
-	if (a == 0) soundplay(3, 0, sound_screamboffset, 500, 1);
-	else soundplay(3, 0, sound_screamaoffset, 500, 1);
+	if (a == 0) soundplay_at(sd[num][9] + (sd[num][2] >> 1), 3, 0, sound_screamboffset, 500, 1);  // PORT: stereo
+	else soundplay_at(sd[num][9] + (sd[num][2] >> 1), 3, 0, sound_screamaoffset, 500, 1);  // PORT: stereo
 
 	sd[num][9] += (sd[num][2] - 32) / 2;
 	sd[num][10] += (sd[num][3] - 32) / 2;
@@ -489,7 +491,7 @@ void blowupblood(char num)
 // lines 503-526
 void blowup32(char num)
 {
-	soundplay(3, 0, sound_explo2offset, 500, 1);
+	soundplay_at(sd[num][9] + (sd[num][2] >> 1), 3, 0, sound_explo2offset, 500, 1);  // PORT: stereo
 	sd[num][9] += (sd[num][2] - 40) / 2;
 	sd[num][10] += (sd[num][3] - 40) / 2;
 	graphic2[num] = graphic[num] = spritebuffer + explo32offset;

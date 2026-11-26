@@ -13,8 +13,8 @@ uint64_t plat_ticks_us(void);           // microseconds from any fixed start
 void plat_thread(void (*fn)(void), const char *name);
 void plat_logv(const char *fmt, va_list ap);
 
-// Mono signed 16-bit output at freq Hz. fill() is called from the audio
-// thread with the audio lock held and must write n samples.
+// Stereo signed 16-bit output at freq Hz. fill() is called from the audio
+// thread with the audio lock held and must write n frames (left, right).
 int plat_audio_open(int freq, void (*fill)(short *out, int n));
 void plat_audio_close(void);
 void plat_audio_lock(void);

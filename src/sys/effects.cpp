@@ -18,6 +18,7 @@ static std::atomic<unsigned> ev_head(0), ev_tail(0);
 
 void sys_event(int type, int x, int y, int value)
 {
+	sound_event(type, x, value);   // stereo and Heavy impacts
 	unsigned h = ev_head.load(std::memory_order_relaxed);
 	if (h - ev_tail.load(std::memory_order_acquire) >= 256) return;   // full: drop it
 	events[h & 255] = { type, x, y, value };

@@ -1,14 +1,29 @@
 // dws.cpp -- the DiamondWare Sound ToolKit calls the game makes, on the
-// platform audio stream: four voices of 8 kHz signed 8-bit DWD samples mixed like the STK's
+// platform audio stream: 8 kHz signed 8-bit DWD samples mixed like the STK's
 // software mixer, with the game's priorities and sound numbers.
+//
+// With the Sound settings at Default it sounds like the original: four
+// voices, the game's channels each cut off their last sound, and the 8-bit
+// mix clips. The settings add:
+//   More voices    8 voices; a new sound on channel 3 or 4 lets the last one
+//                  ring out (looping sounds are still cut)
+//   Stereo         each sound panned to where it happens on screen
+//   Reverb         a small room reverb on the sound effects (not the music)
+//   Bass boost     a low shelf on everything
+//   Heavy impacts  a low boom under explosions and bombs, a thud on hits and
+//                  shots, and the music dips for a moment on big ones
 
 #include "sys.h"
 #include "CARNAGE.H"
 #include "DWS.H"
 #include "plat.h"
 #include "settings.h"
+#include <math.h>
 
-#define NVOICES 4
+#define NVOICES 8
+#define RATE 8000
+
+extern dws_DPLAY dplay1a, dplay1b, dplay2, dplay3, dplay4;
 
 struct voice
 {
@@ -17,6 +32,8 @@ struct voice
 	u32 length, pos;
 	u16 count, priority, soundnum;
 	u32 started;
+	int music;          // channel 1: the music and the big stings, kept dry
+	float left, right;  // pan gains
 };
 
 static voice voices[NVOICES];
@@ -27,6 +44,225 @@ static int inhook;
 
 void sys_audio_lock(void) { if (device) plat_audio_lock(); }
 void sys_audio_unlock(void) { if (device) plat_audio_unlock(); }
+
+// ---- where sounds come from (Stereo) ----------------------------------------
+
+static int pending_x = -1;
+static uint64_t pending_time;
+
+// The next sound on channel 3 or 4 comes from x (game pixels), if it starts soon
+void sys_sound_at(int x)
+{
+	pending_x = x;
+	pending_time = plat_ticks_us();
+}
+
+void soundplay_at(int x, char channel, char page, u16 offset, i16 priority, i16 count)
+{
+	sys_sound_at(x);
+	soundplay(channel, page, offset, priority, count);
+}
+
+// The far side gets quieter, the near side stays as loud as in mono, and
+// nothing is ever in one ear only. x < 0: the middle.
+static void pan_gains(int x, float *left, float *right)
+{
+	if (!settings.stereo || x < 0) { *left = *right = 1; return; }
+	float p = x / 320.0f;
+	if (p < 0) p = 0;
+	if (p > 1) p = 1;
+	p = 0.5f + (p - 0.5f) * 0.75f;
+	*left = p > 0.5f ? 2 * (1 - p) : 1;
+	*right = p < 0.5f ? 2 * p : 1;
+}
+
+// ---- Heavy impacts: booms, thuds and the music dip ---------------------------
+
+struct boom
+{
+	int active;
+	float phase, freq, drop;   // a sine falling in pitch
+	float amp, decay;          // and in level
+	float rumble, rumble_decay, lp;   // low passed noise under it
+	float crack, crack_decay;  // a short bright click (hits)
+	float left, right;
+};
+
+#define NBOOMS 12
+static boom booms[NBOOMS];
+static float duck = 1, duck_target = 1;
+static unsigned noise_seed = 12345;
+static uint64_t last_hit, last_fire;
+
+static float noise(void)
+{
+	noise_seed = noise_seed * 1103515245u + 12345u;
+	return (int)(noise_seed >> 9 & 0xFFFF) / 32768.0f - 1;
+}
+
+static void start_boom(int x, float freq, float to, float seconds, float amp, float rumble, float crack)
+{
+	boom *b = NULL;
+	for (int i = 0; i < NBOOMS && !b; i++) if (!booms[i].active) b = &booms[i];
+	if (!b)   // all busy: replace the quietest
+	{
+		b = &booms[0];
+		for (int i = 1; i < NBOOMS; i++) if (booms[i].amp < b->amp) b = &booms[i];
+	}
+	b->active = 1;
+	b->phase = 0;
+	b->freq = freq;
+	b->drop = powf(to / freq, 1.0f / (seconds * RATE));
+	b->amp = amp;
+	b->decay = powf(0.001f, 1.0f / (seconds * RATE));   // -60 dB over its length
+	b->rumble = rumble;
+	b->rumble_decay = powf(0.001f, 1.0f / (seconds * 0.8f * RATE));
+	b->lp = 0;
+	b->crack = crack;
+	b->crack_decay = powf(0.001f, 1.0f / (0.03f * RATE));
+	pan_gains(x, &b->left, &b->right);
+}
+
+static void dip_music(float to)
+{
+	if (to < duck_target) duck_target = to;
+}
+
+// From the game's effects events (sys_event), on the game thread
+void sound_event(int type, int x, int value)
+{
+	if (type != SYS_EV_FIRE && type != SYS_EV_HURT && type != SYS_EV_DEATH) sys_sound_at(x);
+	if (!settings.impacts || !device) return;
+	uint64_t now = plat_ticks_us();
+	sys_audio_lock();
+	switch (type)
+	{
+	case SYS_EV_EXPLODE:
+	{
+		float s = value / 32.0f;   // 10, 16 or 32 pixels
+		start_boom(x, 85, 32, 0.35f + 0.35f * s, 0.30f + 0.45f * s, 0.25f + 0.35f * s, 0);
+		if (value >= 32) dip_music(0.55f);
+		break;
+	}
+	case SYS_EV_BOMB:
+		start_boom(x, 70, 25, 1.1f, 0.9f, 0.7f, 0);
+		dip_music(0.35f);
+		break;
+	case SYS_EV_DEATH:
+		start_boom(x, 75, 28, 0.9f, 0.8f, 0.5f, 0);
+		dip_music(0.4f);
+		break;
+	case SYS_EV_BLOOD:
+		start_boom(x, 110, 50, 0.25f, 0.30f, 0.15f, 0);
+		break;
+	case SYS_EV_HURT:
+		start_boom(x, 120, 60, 0.18f, 0.35f, 0.1f, 0.2f);
+		break;
+	case SYS_EV_HIT:
+		if (now - last_hit > 35000)   // a stream of hits: one thud each 35 ms
+		{
+			last_hit = now;
+			start_boom(x, 160, 70, 0.08f, 0.18f, 0.05f, 0.18f);
+		}
+		break;
+	case SYS_EV_FIRE:
+		if (now - last_fire > 50000)   // a little kick under the shots
+		{
+			last_fire = now;
+			start_boom(x, 140, 60, 0.06f, 0.12f, 0, 0);
+		}
+		break;
+	}
+	sys_audio_unlock();
+}
+
+// ---- Reverb: Freeverb's design, sized for 8 kHz ------------------------------
+
+struct comb { float buf[260]; int size, pos; float store; };
+struct allpass { float buf[110]; int size, pos; };
+
+static comb combs[2][4];
+static allpass allpasses[2][2];
+
+static void reverb_setup(void)
+{
+	static const int comb_sizes[4] = { 202, 216, 232, 246 }, ap_sizes[2] = { 101, 80 };
+	for (int c = 0; c < 2; c++)
+	{
+		for (int i = 0; i < 4; i++)
+		{
+			memset(&combs[c][i], 0, sizeof combs[c][i]);
+			combs[c][i].size = comb_sizes[i] + c * 5;   // the right side a little longer: width
+		}
+		for (int i = 0; i < 2; i++)
+		{
+			memset(&allpasses[c][i], 0, sizeof allpasses[c][i]);
+			allpasses[c][i].size = ap_sizes[i] + c * 5;
+		}
+	}
+}
+
+static float reverb_side(int c, float in, float feedback, float damp)
+{
+	float out = 0;
+	for (int i = 0; i < 4; i++)
+	{
+		comb *k = &combs[c][i];
+		float y = k->buf[k->pos];
+		k->store = y * (1 - damp) + k->store * damp;
+		k->buf[k->pos] = in + k->store * feedback;
+		if (++k->pos >= k->size) k->pos = 0;
+		out += y;
+	}
+	for (int i = 0; i < 2; i++)
+	{
+		allpass *a = &allpasses[c][i];
+		float b = a->buf[a->pos];
+		a->buf[a->pos] = out + b * 0.5f;
+		if (++a->pos >= a->size) a->pos = 0;
+		out = b - out;
+	}
+	return out;
+}
+
+// ---- Bass boost: a low shelf, +9 dB below about 150 Hz -----------------------
+
+static float sb0, sb1, sb2, sa1, sa2;
+static float sx1[2], sx2[2], sy1[2], sy2[2], dc[2];
+
+static void shelf_setup(float freq, float db)
+{
+	float A = powf(10, db / 40), w = 2 * 3.14159265f * freq / RATE;
+	float cw = cosf(w), sw = sinf(w), alpha = sw / 2 * sqrtf(2);   // slope 1
+	float sa = 2 * sqrtf(A) * alpha;
+	float a0 = (A + 1) + (A - 1) * cw + sa;
+	sb0 = A * ((A + 1) - (A - 1) * cw + sa) / a0;
+	sb1 = 2 * A * ((A - 1) - (A + 1) * cw) / a0;
+	sb2 = A * ((A + 1) - (A - 1) * cw - sa) / a0;
+	sa1 = -2 * ((A - 1) + (A + 1) * cw) / a0;
+	sa2 = ((A + 1) + (A - 1) * cw - sa) / a0;
+	for (int c = 0; c < 2; c++) sx1[c] = sx2[c] = sy1[c] = sy2[c] = dc[c] = 0;
+}
+
+static float shelf_run(int c, float x)
+{
+	float y = sb0 * x + sb1 * sx1[c] + sb2 * sx2[c] - sa1 * sy1[c] - sa2 * sy2[c];
+	sx2[c] = sx1[c]; sx1[c] = x;
+	sy2[c] = sy1[c]; sy1[c] = y;
+	dc[c] += (y - dc[c]) * 0.016f;   // and a gentle high pass at about 20 Hz
+	return y - dc[c];
+}
+
+// Loud mixes bend instead of clipping hard
+static float limit(float x)
+{
+	float a = fabsf(x);
+	if (a <= 0.6f) return x;
+	float y = 0.6f + 0.4f * tanhf((a - 0.6f) / 0.4f);
+	return x < 0 ? -y : y;
+}
+
+// ---- the mixer ------------------------------------------------------------------
 
 // A voice just finished. On the DOS original the 291 Hz timer interrupt
 // notices within 3 ms and queues the next music chunk; doing it here, at the
@@ -39,42 +275,138 @@ static void voice_ended(void)
 	inhook = 0;
 }
 
-static void mix(short *out, int n)
+// The next sample of a voice, -128..127; returns 1 if the voice ended
+static int step(voice *vc, int *sample)
 {
-	int volume = settings.volume * 256 / 100;   // the Volume setting
+	*sample = (signed char)vc->data[vc->pos];  // DWD samples are signed 8-bit
+	if (++vc->pos >= vc->length)
+	{
+		vc->pos = 0;
+		if (vc->count == 0 || --vc->count != 0) return 0;  // count 0 loops
+		vc->active = 0;
+		return 1;
+	}
+	return 0;
+}
+
+// Default: as the original, the 8-bit sum clipped like the Sound Blaster's DAC
+static void mix_default(short *out, int n, int volume)
+{
 	for (int i = 0; i < n; i++)
 	{
 		int sum = 0, ended = 0;
 		for (int v = 0; v < NVOICES; v++)
 		{
-			voice *vc = &voices[v];
-			if (!vc->active) continue;
-			sum += (signed char)vc->data[vc->pos];  // DWD samples are signed 8-bit
-			if (++vc->pos >= vc->length)
-			{
-				vc->pos = 0;
-				if (vc->count == 0 || --vc->count != 0) continue;  // count 0 loops
-				vc->active = 0;
-				ended = 1;
-			}
+			if (!voices[v].active) continue;
+			int s;
+			ended |= step(&voices[v], &s);
+			sum += s;
 		}
-		// the Sound Blaster's 8-bit DAC clips the mix
 		if (sum > 127) sum = 127;
 		if (sum < -128) sum = -128;
-		out[i] = (short)(sum * volume);
+		out[i * 2] = out[i * 2 + 1] = (short)(sum * volume);
 		if (ended) voice_ended();
 	}
 }
 
+static int last_reverb = -1, last_bass = -1;
+
+static void mix_enhanced(short *out, int n, int volume)
+{
+	static const float feedback[REVERB_COUNT] = { 0, 0.70f, 0.78f, 0.84f };
+	static const float wet[REVERB_COUNT] = { 0, 0.30f, 0.45f, 0.60f };
+	int rv = settings.reverb;
+	if (rv < 0 || rv >= REVERB_COUNT) rv = 0;
+	if (rv != last_reverb) { reverb_setup(); last_reverb = rv; }
+	if (settings.bass != last_bass) { shelf_setup(150, 9); last_bass = settings.bass; }
+	float gain = volume / 256.0f;
+
+	for (int i = 0; i < n; i++)
+	{
+		float l = 0, r = 0, music = 0;
+		int ended = 0;
+		for (int v = 0; v < NVOICES; v++)
+		{
+			voice *vc = &voices[v];
+			if (!vc->active) continue;
+			int s;
+			ended |= step(vc, &s);
+			float f = s / 128.0f;
+			if (vc->music) music += f;
+			else { l += f * vc->left; r += f * vc->right; }
+		}
+
+		float bl = 0, br = 0;
+		for (int k = 0; k < NBOOMS; k++)
+		{
+			boom *b = &booms[k];
+			if (!b->active) continue;
+			b->phase += b->freq / RATE;
+			if (b->phase >= 1) b->phase -= 1;
+			b->freq *= b->drop;
+			b->lp += (noise() - b->lp) * 0.08f;   // about 110 Hz
+			float s = sinf(b->phase * 6.2831853f) * b->amp + b->lp * b->rumble * 2.5f + noise() * b->crack;
+			b->amp *= b->decay;
+			b->rumble *= b->rumble_decay;
+			b->crack *= b->crack_decay;
+			if (b->amp < 0.001f && b->rumble < 0.001f) b->active = 0;
+			bl += s * b->left;
+			br += s * b->right;
+		}
+		duck += (duck_target - duck) * (duck_target < duck ? 0.01f : 0.0004f);   // quick down, slow back
+		duck_target += (1 - duck_target) * 0.0006f;
+
+		music *= duck;
+		float left = l + bl + music, right = r + br + music;
+		if (rv)
+		{
+			float in = (l + r + (bl + br) * 0.5f) * 0.5f * 0.12f;
+			left += reverb_side(0, in, feedback[rv], 0.3f) * wet[rv];
+			right += reverb_side(1, in, feedback[rv], 0.3f) * wet[rv];
+		}
+		if (settings.bass)
+		{
+			left = shelf_run(0, left) * 0.65f;   // room for the boost
+			right = shelf_run(1, right) * 0.65f;
+		}
+		out[i * 2] = (short)(limit(left * gain) * 32767);
+		out[i * 2 + 1] = (short)(limit(right * gain) * 32767);
+		if (ended) voice_ended();
+	}
+}
+
+static void mix(short *out, int n)
+{
+	int volume = settings.volume * 256 / 100;   // the Volume setting
+	if (settings.stereo || settings.reverb || settings.bass || settings.impacts) mix_enhanced(out, n, volume);
+	else mix_default(out, n, volume);
+}
+
 void sys_audio_open(void)
 {
-	if (!device) device = plat_audio_open(8000, mix);
+	if (!device) device = plat_audio_open(RATE, mix);
 }
 
 void sys_audio_close(void)
 {
 	if (device) plat_audio_close();
 	device = 0;
+}
+
+// Channel 3 or 4 is replacing its sound (SOUND.CPP's soundplay): cut it off
+// as in the original, or with More voices let it ring out unless it loops
+void sys_sound_replaced(u16 soundnum)
+{
+	if (settings.more_voices)
+	{
+		int loops = 0;
+		sys_audio_lock();
+		for (int v = 0; v < NVOICES; v++)
+			if (voices[v].active && voices[v].soundnum == soundnum && voices[v].count == 0) loops = 1;
+		sys_audio_unlock();
+		if (!loops) return;
+	}
+	dws_DDiscard(soundnum);
 }
 
 extern "C" {
@@ -115,6 +447,13 @@ i16 dws_DPlay(dws_DPLAY far *dplay)
 	const unsigned char *p = (const unsigned char *)dplay->snd;
 	u16 num;
 
+	// where it comes from: the player's gun, the place the game named, or the middle
+	int x = -1;
+	int fx = dplay == &dplay3 || dplay == &dplay4;
+	if (dplay == &dplay2) x = sd[0][9] + (sd[0][2] >> 1);
+	else if (fx && pending_x >= 0 && plat_ticks_us() - pending_time < 30000) x = pending_x;
+	if (fx) pending_x = -1;
+
 	sys_audio_lock();
 	num = nextsoundnum++;
 	if (nextsoundnum == 0) nextsoundnum = 1;
@@ -124,10 +463,11 @@ i16 dws_DPlay(dws_DPLAY far *dplay)
 	{
 		u32 length = p[0x26] | (p[0x27] << 8) | ((u32)p[0x28] << 16) | ((u32)p[0x29] << 24);
 		u32 offset = p[0x32] | (p[0x33] << 8) | ((u32)p[0x34] << 16) | ((u32)p[0x35] << 24);
+		int nvoices = settings.more_voices ? NVOICES : 4;   // four like the STK
 		int slot = -1;
-		for (int v = 0; v < NVOICES && slot < 0; v++) if (!voices[v].active) slot = v;
+		for (int v = 0; v < nvoices && slot < 0; v++) if (!voices[v].active) slot = v;
 		if (slot < 0)  // all busy: take the oldest of the lowest priority, if not more important
-			for (int v = 0; v < NVOICES; v++)
+			for (int v = 0; v < nvoices; v++)
 				if (voices[v].priority <= dplay->priority &&
 					(slot < 0 || voices[v].priority < voices[slot].priority ||
 					 (voices[v].priority == voices[slot].priority && voices[v].started < voices[slot].started)))
@@ -142,6 +482,8 @@ i16 dws_DPlay(dws_DPLAY far *dplay)
 			vc->priority = dplay->priority;
 			vc->soundnum = num;
 			vc->started = playcounter++;
+			vc->music = dplay == &dplay1a || dplay == &dplay1b;
+			pan_gains(vc->music ? -1 : x, &vc->left, &vc->right);
 			vc->active = 1;
 		}
 	}
@@ -174,6 +516,7 @@ i16 dws_DClear(void)
 {
 	sys_audio_lock();
 	for (int v = 0; v < NVOICES; v++) voices[v].active = 0;
+	for (int b = 0; b < NBOOMS; b++) booms[b].active = 0;
 	sys_audio_unlock();
 	return 1;
 }

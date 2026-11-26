@@ -117,7 +117,7 @@ void playercontrol(void)
 			if (--playerrunningcounter == 0)
 			{
 				dooreffectcounter = 4;
-				soundplay(3, 0, sound_dooroffset, 800, 1);
+				soundplay_at(sd[0][9] + (sd[0][2] >> 1), 3, 0, sound_dooroffset, 800, 1);  // PORT: stereo
 			}
 		}
 
@@ -239,7 +239,7 @@ void playercontrol(void)
 
 					bombs--;
 					sys_event(SYS_EV_BOMB, sd[0][9] + 5, sd[0][10] + 5, 0);  // PORT: effects
-					soundplay(3, 0, sound_explo1offset, 500, 1);
+					soundplay_at(sd[0][9] + (sd[0][2] >> 1), 3, 0, sound_explo1offset, 500, 1);  // PORT: stereo
 					for (count2 = 1; count2 < 18; count2++)
 						initbombshot(sd[0][9] + 5, sd[0][10] + 5, random(60) - 30, random(60) - 30, random(30) + 20);
 				}
@@ -260,7 +260,7 @@ void playercontrol(void)
 			sd[0][15] = 0;
 			if (++sd[0][16] != 7)
 			{
-				soundplay(3, 0, sound_explo1offset, 999, 1);
+				soundplay_at(sd[0][9] + (sd[0][2] >> 1), 3, 0, sound_explo1offset, 999, 1);  // PORT: stereo
 				graphic[0] = graphic2[0] + sd[0][16] * graphicsize[0];
 			}
 			else
@@ -598,7 +598,7 @@ void initenemyshot(i16 x, i16 y, i16 dx, i16 dy)
 {
 	if (nofs < 30)
 	{
-		soundplay(3, 0, sound_eshotoffset, 750, 1);
+		soundplay_at(x, 3, 0, sound_eshotoffset, 750, 1);  // PORT: stereo
 		graphic2[nofs] = graphic[nofs] = spritebuffer + eshot4offset;
 		graphicsize[nofs] = 20;
 		sd[nofs][0] = 9;
@@ -629,7 +629,7 @@ void initenemyshotflame(i16 x, i16 y)
 {
 	if (nofs < 30)
 	{
-		soundplay(3, 0, sound_flame2offset, 750, 4);
+		soundplay_at(x, 3, 0, sound_flame2offset, 750, 4);  // PORT: stereo
 		graphic2[nofs] = graphic[nofs] = roomspritebuffer + 13264;
 		graphicsize[nofs] = 2804;
 		sd[nofs][0] = 9;
@@ -664,7 +664,7 @@ void initenemyshot1(i16 x, i16 y, i16 dx, i16 dy)
 {
 	if (nofs < 30)
 	{
-		soundplay(3, 0, sound_eshot2offset, 750, 1);
+		soundplay_at(x, 3, 0, sound_eshot2offset, 750, 1);  // PORT: stereo
 		graphic2[nofs] = graphic[nofs] = spritebuffer + eshot1offset;
 		graphicsize[nofs] = 68;
 		sd[nofs][0] = 9;
@@ -698,7 +698,7 @@ void initenemyshot2(i16 x, i16 y, i16 dx, i16 dy)
 {
 	if (nofs < 30)
 	{
-		soundplay(3, 0, sound_eshotoffset, 750, 1);
+		soundplay_at(x, 3, 0, sound_eshotoffset, 750, 1);  // PORT: stereo
 		graphic2[nofs] = graphic[nofs] = spritebuffer + eshot2offset;
 		graphicsize[nofs] = 40;
 		sd[nofs][0] = 9;
@@ -732,7 +732,7 @@ void initenemyshot3(i16 x, i16 y, i16 dx, i16 dy, i16 r)
 {
 	if (nofs < 30)
 	{
-		if (effect == 0) soundplay(4, 1, sound_lightoffset, 750, 1);
+		if (effect == 0) soundplay_at(x, 4, 1, sound_lightoffset, 750, 1);  // PORT: stereo
 		if (r == 1)
 			graphic[nofs] = graphic2[nofs] = spritebuffer + beamoffset + 520;
 		else
@@ -797,7 +797,7 @@ void initguided(i16 x, i16 y, i16 speed)
 	if (difficulty == 3 && speed < 3) speed = 3;
 	if (nofs < 25)
 	{
-		soundplay(3, 0, sound_eshot2offset, 750, 1);
+		soundplay_at(x, 3, 0, sound_eshot2offset, 750, 1);  // PORT: stereo
 		graphic2[nofs] = graphic[nofs] = spritebuffer + eshot3offset;
 		graphicsize[nofs] = 20;
 		sd[nofs][0] = 9;
@@ -954,7 +954,7 @@ void bombshotcontrol(char num)
 
 		if (pshot[num][20]++ == pshot[num][21])
 		{
-			soundplay(3, 0, sound_explo2offset, 500, 1);
+			soundplay_at(sd[num][9] + (sd[num][2] >> 1), 3, 0, sound_explo2offset, 500, 1);  // PORT: stereo
 
 			playershotgraphic2[num] = playershotgraphic[num] = spritebuffer + explo32offset;
 			pshot[num][2] = pshot[num][3] = 40;
@@ -1190,7 +1190,7 @@ void traincontrol(char num)
 				graphic[num] = graphic2[num] + graphicsize[num];
 				sd[num][28] = 2;
 				initexplo32(sd[num][9] + sd[num][14], sd[num][10] + sd[num][15]);
-				soundplay(3, 0, sound_explo2offset, 500, 1);
+				soundplay_at(sd[num][9] + (sd[num][2] >> 1), 3, 0, sound_explo2offset, 500, 1);  // PORT: stereo
 			}
 		}
 	}
@@ -1570,7 +1570,7 @@ void walkercontrol(char num)
 		{
 			sd[num][16] = 0;
 			sd[num][17] = 1;
-			if (effect == 0) soundplay(4, 0, sound_walkeroffset, 600, 1);
+			if (effect == 0) soundplay_at(sd[num][9] + (sd[num][2] >> 1), 4, 0, sound_walkeroffset, 600, 1);  // PORT: stereo
 		}
 
 	if (sd[num][10] > 200) sd[num][8] = 1;
@@ -1594,7 +1594,7 @@ void choppercontrol(char num)
 		graphic[num + 1] += graphicsize[num + 1];
 		if (++sd[num][12] == 3)
 		{
-			if (effect == 0) soundplay(4, 0, sound_chopperoffset, 750, 1);
+			if (effect == 0) soundplay_at(sd[num][9] + (sd[num][2] >> 1), 4, 0, sound_chopperoffset, 750, 1);  // PORT: stereo
 			sd[num][12] = 0;
 			graphic[num + 1] = graphic2[num + 1];
 		}
@@ -1993,7 +1993,7 @@ void oberschwebcontrol(char num)
 
 	if (motzflag == 0 && motzpoints * 2 / 3 > sd[1][43])
 	{
-		soundplay(3, 0, sound_explo2offset, 500, 1);
+		soundplay_at(sd[num][9] + (sd[num][2] >> 1), 3, 0, sound_explo2offset, 500, 1);  // PORT: stereo
 		for (newx = 0; newx < 5; newx++)
 			initexplo32(sd[1][9] + random(sd[1][2] - 40), sd[1][10] + random(sd[1][3] - 40));
 
@@ -2002,7 +2002,7 @@ void oberschwebcontrol(char num)
 	}
 	if (motzflag == 1 && motzpoints / 3 > sd[1][43])
 	{
-		soundplay(3, 0, sound_explo2offset, 500, 1);
+		soundplay_at(sd[num][9] + (sd[num][2] >> 1), 3, 0, sound_explo2offset, 500, 1);  // PORT: stereo
 		for (newx = 0; newx < 10; newx++)
 			initexplo32(sd[1][9] + random(sd[1][2] - 40), sd[1][10] + random(sd[1][3] - 40));
 
@@ -2201,7 +2201,7 @@ void bluebosscontrol(char num)
 
 		if (motzflag == 0 && motzpoints * 2 / 3 > sd[1][43])
 		{
-			soundplay(3, 0, sound_explo2offset, 500, 1);
+			soundplay_at(sd[num][9] + (sd[num][2] >> 1), 3, 0, sound_explo2offset, 500, 1);  // PORT: stereo
 			for (newx = 0; newx < 5; newx++)
 				initexplo32(random(32) + 124, random(25) + 7);
 
@@ -2210,7 +2210,7 @@ void bluebosscontrol(char num)
 		}
 		if (motzflag == 1 && motzpoints / 3 > sd[1][43])
 		{
-			soundplay(3, 0, sound_explo2offset, 500, 1);
+			soundplay_at(sd[num][9] + (sd[num][2] >> 1), 3, 0, sound_explo2offset, 500, 1);  // PORT: stereo
 			for (newx = 0; newx < 10; newx++)
 				initexplo32(random(32) + 124, random(25) + 7);
 
@@ -2240,7 +2240,7 @@ void bluebosscontrol(char num)
 			sd[num][11] = 2;
 			sd[num][12] = 53;
 			sd[num][13] = 0;
-			if (effect == 0) soundplay(4, 0, sound_walkeroffset, 600, 1);
+			if (effect == 0) soundplay_at(sd[num][9] + (sd[num][2] >> 1), 4, 0, sound_walkeroffset, 600, 1);  // PORT: stereo
 		}
 	}
 	else if (sd[num][11] == 2)
@@ -2309,7 +2309,7 @@ void bigzugcontrol(char num)
 			if (sd[num][14] < difficulty * 3 + 20)
 			{
 				graphic[num + 1] = graphic2[num + 1] + graphicsize[num + 1];
-				soundplay(3, 1, sound_lightoffset, 600, 1);
+				soundplay_at(sd[num][9] + (sd[num][2] >> 1), 3, 1, sound_lightoffset, 600, 1);  // PORT: stereo
 				initenemyshot3(sd[num][9] - 10, sd[num][10] + 62, -160, 0, 4);
 			}
 
@@ -2321,7 +2321,7 @@ void bigzugcontrol(char num)
 				sd[num][13] = 1;
 				sd[num + 1][8] = 1;
 				initexplo32(sd[num][9] - 3, sd[num][10] + 49);
-				soundplay(3, 0, sound_explo2offset, 500, 1);
+				soundplay_at(sd[num][9] + (sd[num][2] >> 1), 3, 0, sound_explo2offset, 500, 1);  // PORT: stereo
 			}
 		}
 		else
@@ -2883,7 +2883,7 @@ void extrapickup(char num)
 	if (extrapickupsound == 0 && effect == 0)
 	{
 		transferfromXMS(10000, voiceXMShandle, extrasound1[sd[num][18]], extrasound2[sd[num][18]], soundbufferb);
-		soundplay(4, 1, 0, 999, 1);
+		soundplay_at(sd[num][9] + (sd[num][2] >> 1), 4, 1, 0, 999, 1);  // PORT: stereo
 		extrapickupsound = 1;
 	}
 	if (sd[num][18] < 4)

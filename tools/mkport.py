@@ -46,6 +46,32 @@ def patch(s, old, new, name, count=1):
         sys.exit(f"{name}: expected {count} of {old!r}, found {n}")
     return s.replace(old, new)
 
+PLAYER_X = 'sd[0][9] + (sd[0][2] >> 1)'
+
+def sound_positions(s, name):
+    out, func, params, n = [], '', '', 0
+    for line in s.split('\n'):
+        m = re.match(r'^[a-z][\w ]*?(\w+)\((.*)\)$', line)
+        if m: func, params = m.group(1), m.group(2)
+        m = re.search(r'soundplay\(([34]), ', line)
+        if m:
+            if 'sound_ouhoffset' in line or 'sound_yehaoffset' in line or func.startswith('player'):
+                x = PLAYER_X
+            elif 'char num' in params or 'int num' in params:
+                x = 'sd[num][9] + (sd[num][2] >> 1)'
+            elif 'int x' in params:
+                x = 'x'
+            elif func == 'pshotcollision' and 'knister' in line:
+                x = 'sd[count][9] + (sd[count][2] >> 1)'
+            else:
+                x = None   # from the last effects event, or the middle
+            if x:
+                line = line.replace('soundplay(', 'soundplay_at(%s, ' % x, 1) + '  // PORT: stereo'
+                n += 1
+        out.append(line)
+    print(f'{name}: {n} sounds placed')
+    return '\n'.join(out)
+
 def wstr(s):
     # x = "literal";  ->  x = WSTR("literal");   (also for declarations)
     return re.sub(r'(\b\w+ = )("(?:[^"\\]|\\.)*")(;)', r'\1WSTR(\2)\3', s)
@@ -150,6 +176,11 @@ clearhud:
         s = patch(s, '\tfor (count = 80; count >= 0; count -= 16)\n\t{\n\t\tchecktimer();\n\t\tincscale(spritebuffer + 20000,',
                   '\tfor (count = 80; count >= 0; count -= 16)\n\t{\n\t\tif (count < 80 && sys_skip_active()) goto skipintro;  // PORT: Skip waits\n\t\tchecktimer();\n\t\tincscale(spritebuffer + 20000,', name)
     if name == 'SOUND.CPP':
+        # More voices: a new sound on channel 3 or 4 lets the last one ring out
+        # instead of cutting it off (sys_sound_replaced decides)
+        for ch in ('dplay3', 'dplay4'):
+            s = patch(s, '\t\t\tif (status != 0)\n\t\t\t\tdws_DDiscard(%s.soundnum);\n' % ch,
+                      '\t\t\tif (status != 0)\n\t\t\t\tsys_sound_replaced(%s.soundnum);  // PORT: More voices\n' % ch, name)
         for ch in ('dplay1a', 'dplay2', 'dplay3', 'dplay4'):
             s = patch(s, '\t\tdo ; while (!dws_DSoundStatus(%s.soundnum, &status) ||\n' % ch,
                       '\t\tdo { if (sys_skip_active()) break; } while (!dws_DSoundStatus(%s.soundnum, &status) ||  // PORT: Skip waits\n' % ch, name)
@@ -165,6 +196,20 @@ clearhud:
 			unsigned int lo = sound_musicoffset[musicsequence[num - 1][current_musicsequence] - 1][0];
 			transferfromXMS(16000, music1XMShandle, lo, hi, @BUF@);
 		}'''.replace('@BUF@', buf), name)
+    # Stereo: tell the mixer where a sound comes from. Each soundplay on
+    # channel 3 or 4 becomes soundplay_at(x, ...) with the sprite's (num), the
+    # shot's (x) or the player's centre, from the function it's in.
+    if name in ('COLLIDE.CPP', 'MONSTER.CPP'):
+        s = sound_positions(s, name)
+    if name == 'COLLIDE.CPP':
+        # player bomb shots blowing up had no event (for the effects and the pan)
+        for c in ('count2', 'count'):
+            s = patch(s, '\t\t\t\t\t\tif (playershotgraphic2[%s] == spritebuffer + bomboffset)\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\tsoundplay(3, 0, sound_explo2offset, 500, 1);\n' % c
+                      if c == 'count2' else
+                      '\t\t\t\telse if (playershotgraphic2[%s] == spritebuffer + bomboffset)\n\t\t\t\t{\n\t\t\t\t\tsoundplay(3, 0, sound_explo2offset, 500, 1);\n' % c,
+                      ('\t\t\t\t\t\tif (playershotgraphic2[%s] == spritebuffer + bomboffset)\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\tsys_event(SYS_EV_EXPLODE, pshot[%s][9] + 3, pshot[%s][10] + 3, 32);  // PORT: effects\n\t\t\t\t\t\t\tsoundplay(3, 0, sound_explo2offset, 500, 1);\n' % (c, c, c))
+                      if c == 'count2' else
+                      ('\t\t\t\telse if (playershotgraphic2[%s] == spritebuffer + bomboffset)\n\t\t\t\t{\n\t\t\t\t\tsys_event(SYS_EV_EXPLODE, pshot[%s][9] + 3, pshot[%s][10] + 3, 32);  // PORT: effects\n\t\t\t\t\tsoundplay(3, 0, sound_explo2offset, 500, 1);\n' % (c, c, c)), name)
     s = types(s)
     s = s.replace('i16 carnage_main(i16 argc', 'int carnage_main(int argc')
     if name == 'XTERM1.CPP':

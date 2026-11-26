@@ -173,7 +173,7 @@ void soundplay(char channel, char page, u16 offset, i16 priority, i16 count)
 		{
 			do ; while (!dws_DSoundStatus(dplay3.soundnum, &status));
 			if (status != 0)
-				dws_DDiscard(dplay3.soundnum);
+				sys_sound_replaced(dplay3.soundnum);  // PORT: More voices
 
 			if (page == 0) dplay3.snd = soundbuffer + offset;
 			else dplay3.snd = soundbufferb + offset;
@@ -186,7 +186,7 @@ void soundplay(char channel, char page, u16 offset, i16 priority, i16 count)
 		{
 			do ; while (!dws_DSoundStatus(dplay4.soundnum, &status));
 			if (status != 0)
-				dws_DDiscard(dplay4.soundnum);
+				sys_sound_replaced(dplay4.soundnum);  // PORT: More voices
 
 			if (page == 0) dplay4.snd = soundbuffer + offset;
 			else dplay4.snd = soundbufferb + offset;

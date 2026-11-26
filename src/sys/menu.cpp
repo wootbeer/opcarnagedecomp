@@ -9,7 +9,7 @@
 #include <stdio.h>
 #include <math.h>
 
-enum { PAGE_MAIN, PAGE_REMAP, PAGE_EFFECTS, PAGE_PICTURE, PAGE_ACCESS };
+enum { PAGE_MAIN, PAGE_REMAP, PAGE_EFFECTS, PAGE_PICTURE, PAGE_ACCESS, PAGE_SOUND };
 
 struct item
 {
@@ -21,7 +21,7 @@ struct item
 	int disabled;
 };
 
-enum { DO_RESUME = 1, DO_REMAP, DO_QUIT, DO_RESET, DO_BACK, DO_EFFECTS, DO_ALL_ON, DO_ALL_OFF, DO_PICTURE, DO_ACCESS };
+enum { DO_RESUME = 1, DO_REMAP, DO_QUIT, DO_RESET, DO_BACK, DO_EFFECTS, DO_ALL_ON, DO_ALL_OFF, DO_PICTURE, DO_ACCESS, DO_SOUND };
 
 static int open_state, page, selected;
 static int changed, quit;
@@ -30,6 +30,7 @@ static int nitems;
 
 static const char *const display_names[] = { "Default", "Stretch", "Integer" };
 static const char *const wide_names[] = { "Off", "16:9", "Full" };
+static const char *const reverb_names[] = { "Off", "Low", "Medium", "High" };
 static const char *const onoff_names[] = { "Off", "On" };
 static const char *const touch_names[] = { "Auto", "Always", "Off" };
 static const char *const filter_names[] = { "Off", "LCD", "CRT", "CRT curved", "Scanlines", "Smooth (xBR)" };
@@ -81,13 +82,13 @@ static void build(void)
 #ifndef __ANDROID__
 		choice("Full screen", &settings.fullscreen, onoff_names, 2);
 #endif
-		number("Volume", &settings.volume, 0, 10, 11);
 		choice("Skip waits", &settings.skip_waits, onoff_names, 2);
 #ifdef __ANDROID__
 		choice("Touch controls", &settings.touch_mode, touch_names, TOUCH_COUNT);
 		number("Touch size", &settings.touch_size, 50, 10, 16);
 		number("Touch opacity", &settings.touch_opacity, 25, 25, 8);
 #endif
+		action("Sound", DO_SOUND);
 		action("Picture", DO_PICTURE);
 		action("Effects", DO_EFFECTS);
 		action("Accessibility", DO_ACCESS);
@@ -100,6 +101,16 @@ static void build(void)
 		choice("Bloom", &settings.bloom, bloom_names, BLOOM_COUNT);
 		choice("Color", &settings.color, color_names, COLOR_COUNT);
 		number("Brightness", &settings.brightness, 50, 10, 11);
+		action("Back", DO_BACK);
+	}
+	else if (page == PAGE_SOUND)
+	{
+		number("Volume", &settings.volume, 0, 10, 11);
+		choice("More voices", &settings.more_voices, onoff_names, 2);
+		choice("Stereo", &settings.stereo, onoff_names, 2);
+		choice("Reverb", &settings.reverb, reverb_names, REVERB_COUNT);
+		choice("Bass boost", &settings.bass, onoff_names, 2);
+		choice("Heavy impacts", &settings.impacts, onoff_names, 2);
 		action("Back", DO_BACK);
 	}
 	else if (page == PAGE_ACCESS)
@@ -216,6 +227,7 @@ static void activate(item *it)
 	case DO_EFFECTS: set_page(PAGE_EFFECTS); break;
 	case DO_PICTURE: set_page(PAGE_PICTURE); break;
 	case DO_ACCESS: set_page(PAGE_ACCESS); break;
+	case DO_SOUND: set_page(PAGE_SOUND); break;
 	case DO_ALL_ON:
 	case DO_ALL_OFF:
 		settings.fx_muzzle = settings.fx_sparks = settings.fx_explosions = settings.fx_shake =
@@ -341,7 +353,7 @@ void menu_draw(int w, int h)
 	draw2d_box((l.x0 + l.x1) / 2, (ptop + pbottom) / 2, (l.x1 - l.x0) / 2 + 8 * l.scale,
 		(pbottom - ptop) / 2, 8 * l.scale, 0.05f, 0.05f, 0.07f, 0.85f);
 	draw2d_text(page == PAGE_MAIN ? "SETTINGS" : page == PAGE_EFFECTS ? "EFFECTS" : page == PAGE_PICTURE ? "PICTURE"
-		: page == PAGE_ACCESS ? "ACCESSIBILITY" : "REMAP GAMEPAD", w / 2.0f, l.top - 1.3f * l.row_h,
+		: page == PAGE_ACCESS ? "ACCESSIBILITY" : page == PAGE_SOUND ? "SOUND" : "REMAP GAMEPAD", w / 2.0f, l.top - 1.3f * l.row_h,
 		l.scale + 1, 0, 1, 0.85f, 0.4f, 1);
 	float pad = 8 * l.scale;
 	for (int i = 0; i < nitems; i++)

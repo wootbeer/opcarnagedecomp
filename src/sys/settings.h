@@ -19,6 +19,7 @@ enum
 enum { ACT_NONE, ACT_FIRE, ACT_ESC, ACT_BOMB, ACT_WEAPON, ACT_PAUSE, ACT_COUNT };
 
 enum { DISPLAY_DEFAULT, DISPLAY_STRETCH, DISPLAY_INTEGER, DISPLAY_COUNT };
+enum { REVERB_OFF, REVERB_LOW, REVERB_MEDIUM, REVERB_HIGH, REVERB_COUNT };
 enum { WIDE_OFF, WIDE_16_9, WIDE_FULL, WIDE_COUNT };
 enum { TOUCH_AUTO, TOUCH_ALWAYS, TOUCH_OFF, TOUCH_COUNT };
 enum { FILTER_OFF, FILTER_LCD, FILTER_CRT, FILTER_CRT_CURVED, FILTER_SCANLINES, FILTER_XBR, FILTER_COUNT };
@@ -48,6 +49,12 @@ struct sys_settings_t
 	int bloom;           // BLOOM_*
 	int color;           // COLOR_*
 	int brightness;      // percent
+	// Sound, all off by Default
+	int more_voices;     // 8 voices; sounds ring out instead of cutting each other off
+	int stereo;          // sounds come from where they happen
+	int reverb;          // REVERB_*
+	int bass;            // bass boost
+	int impacts;         // low booms under explosions, thuds on hits, music dips
 	// Accessibility
 	int reduce_flash;    // softer flashes
 	int reduce_motion;   // no shake or shockwaves

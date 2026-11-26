@@ -82,6 +82,13 @@ void sys_event(int type, int x, int y, int value);
 int sys_skip_active(void);
 void sys_skip_screen_shown(void);
 
+// Sound (dws.cpp). soundplay_at: soundplay from x (game pixels), for stereo.
+// sys_sound_replaced: a channel's sound is being replaced by a new one; it's
+// cut off as in the original, or with More voices left to ring out.
+void soundplay_at(int x, char channel, char page, u16 offset, i16 priority, i16 count);
+void sys_sound_at(int x);
+void sys_sound_replaced(u16 soundnum);
+
 // Widescreen: on while the game shows its rooms with the status line at the
 // bottom (statusline() was drawn), off when a full screen picture or a cleared
 // screen comes up

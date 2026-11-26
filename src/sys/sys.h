@@ -51,6 +51,9 @@ extern volatile int sys_playfield_on;
 // Set while the app is in the background: the game, timer and sound stop
 extern volatile int sys_hold;
 
+// The Sound settings hear the game's effects events too (dws.cpp)
+void sound_event(int type, int x, int value);
+
 // A key, button or tap, for the Skip waits setting
 void sys_skip_press(void);
 

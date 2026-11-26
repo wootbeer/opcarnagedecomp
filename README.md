@@ -65,7 +65,14 @@ F10, Start on a gamepad, or MENU on the touch controls opens the settings. The g
 - Display: Default (4:3), Stretch or Integer (whole-number scaling)
 - Widescreen: Off, 16:9 or Full. In the rooms the playfield fills the screen and the status line (weapon, ammo, health, power-up) goes on top of it. Menus and other screens stay 4:3. Off by Default
 - Full screen (PC)
-- Volume
+- Sound:
+  - Volume
+  - More voices: 8 voices instead of 4, so explosions and shots don't cut each other off
+  - Stereo: sounds come from where they happen on screen
+  - Reverb: Off, Low, Medium or High, on the sound effects
+  - Bass boost
+  - Heavy impacts: a low boom under explosions and bombs, a thud on hits and shots, and the music dips on big explosions
+  - All off by Default
 - Skip waits: any key, button or tap skips the logos, the intro and screen waits. On by Default
 - Touch controls: Auto, Always or Off. Off leaves just the MENU button (Android)
 - Touch size and opacity (Android)

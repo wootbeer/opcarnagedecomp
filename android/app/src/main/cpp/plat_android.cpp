@@ -50,7 +50,7 @@ void plat_logv(const char *fmt, va_list ap)
 
 static pthread_mutex_t audio_mutex;
 static void (*audio_fill)(short *out, int n);
-static short buffers[NBUFFERS][BUFSAMPLES];
+static short buffers[NBUFFERS][BUFSAMPLES * 2];   // stereo
 static int nextbuffer;
 
 static SLObjectItf engine_obj, mix_obj, player_obj;
@@ -91,8 +91,8 @@ int plat_audio_open(int freq, void (*fill)(short *out, int n))
 
 	{
 		SLDataLocator_AndroidSimpleBufferQueue loc = { SL_DATALOCATOR_ANDROIDSIMPLEBUFFERQUEUE, NBUFFERS };
-		SLDataFormat_PCM pcm = { SL_DATAFORMAT_PCM, 1, (SLuint32)freq * 1000, SL_PCMSAMPLEFORMAT_FIXED_16,
-			SL_PCMSAMPLEFORMAT_FIXED_16, SL_SPEAKER_FRONT_CENTER, SL_BYTEORDER_LITTLEENDIAN };
+		SLDataFormat_PCM pcm = { SL_DATAFORMAT_PCM, 2, (SLuint32)freq * 1000, SL_PCMSAMPLEFORMAT_FIXED_16,
+			SL_PCMSAMPLEFORMAT_FIXED_16, SL_SPEAKER_FRONT_LEFT | SL_SPEAKER_FRONT_RIGHT, SL_BYTEORDER_LITTLEENDIAN };
 		SLDataSource src = { &loc, &pcm };
 		SLDataLocator_OutputMix outloc = { SL_DATALOCATOR_OUTPUTMIX, mix_obj };
 		SLDataSink sink = { &outloc, NULL };
