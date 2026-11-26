@@ -62,7 +62,7 @@ static particle parts[MAXPARTS];
 static int nparts;
 
 // Layers: scorch, blood and dirt waiting to be drawn into the kept layer
-enum { D_SCORCH, D_BLOOD, D_DIRT, D_SCRAP, D_TREAD, D_STEP, D_HOLE, D_BURN, D_CASING };
+enum { D_SCORCH, D_BLOOD, D_DIRT, D_SCRAP, D_TREAD, D_STEP, D_HOLE, D_BURN, D_CASING, D_CRATER };
 // D_HOLE: a bullet hole in a wall. D_BURN: a scorch on a wall, dx how dark.
 // D_CASING: a spent shell on the floor.
 // D_SCRAP: a bit of metal, size in pixels. D_TREAD: a tank's tracks, size its
@@ -346,10 +346,10 @@ static void handle(const event &e)
 		}
 		else if (type == 3 || type == 7)   // flames: a scorch that builds up
 		{
-			if (rand() % 2) add_decal(D_BURN, x + frand(-2, 2), y + frand(-2, 2), type == 7 ? 6 : 4.5f, 1);
+			if (rand() % 2) add_decal(D_BURN, x + frand(-2, 2), y + frand(-2, 2), type == 7 ? 12 : 9, 1);
 		}
 		else if (type == 2 || type == 5)   // plasma: a lighter scorch
-			add_decal(D_BURN, x + frand(-1, 1), y + frand(-1, 1), type == 5 ? 4.5f : 3.5f, 0.5f);
+			add_decal(D_BURN, x + frand(-1, 1), y + frand(-1, 1), type == 5 ? 9 : 7, 0.55f);
 		break;
 	}
 	case SYS_EV_KILL:
@@ -392,7 +392,17 @@ static void handle(const event &e)
 	}
 	case SYS_EV_EXPLODE:
 	{
-		float s = (float)e.value;
+		float s = (float)(e.value & 255);
+		if (e.value & (256 | 512))
+		{
+			// a scatter bomb's bomb: bits of the floor and metal thrown about, like a robot's
+			if (settings.fx_gore) chunks(P_DEBRIS, x, y, 4, 110, 0.8f);
+			if (e.value & 512)   // these had no effects of their own
+			{
+				add_decal(D_SCORCH, x, y, 14);
+				break;
+			}
+		}
 		if (settings.fx_explosions)
 		{
 			glow(x, y, s * 0.9f, 0.15f, 1, 0.7f, 0.35f, 0.7f);
@@ -476,6 +486,8 @@ static void handle(const event &e)
 		}
 		light(x, y, 420, 1.1f, 1, 0.85f, 0.6f, 1.0f);
 		add_decal(D_SCORCH, x, y, 45);
+		add_decal(D_CRATER, x, y, 15);
+		if (settings.fx_gore) chunks(P_DEBRIS, x, y, 14, 200, 2);
 		shake(6);
 		if (settings.fx_shake && !settings.reduce_motion) quake = 1.4f;
 		rumble(1.0f, 1000);
@@ -855,6 +867,49 @@ static void scorch(float x, float y, float s)
 	}
 }
 
+// A crater blown in the floor, like the ones tanks leave: a dark pit, its
+// far side lit (the light comes from the top left), a broken rim, cracks
+static void crater(float x, float y, float R)
+{
+	for (int j = (int)(-R * 1.4f); j <= (int)(R * 1.4f); j++)
+		for (int i = (int)(-R * 1.4f); i <= (int)(R * 1.4f); i++)
+		{
+			float d = sqrtf((float)(i * i + j * j)) / (R * frand(0.9f, 1.1f));
+			if (d < 1)
+			{
+				// the bowl: darkest in the middle, lit on the bottom-right slope
+				float lit = (i + j) / (R * 1.41f) * d;   // -1 top left, 1 bottom right
+				float c = 0.06f + 0.06f * d + 0.34f * (lit > 0 ? lit : 0);
+				if (frand(0, 1) < 0.12f) c *= 0.6f;
+				dpx(x + i, y + j, c, c * 0.92f, c * 0.84f, 0.85f);
+			}
+			else if (d < 1.3f && frand(0, 1) < 0.65f)
+			{
+				// the rim thrown up: light on the top left, shadowed on the bottom right
+				float side = -(i + j) / (R * 1.41f * d);
+				float c = side > 0 ? frand(0.4f, 0.55f) : frand(0.08f, 0.15f);
+				dpx(x + i, y + j, c, c * 0.93f, c * 0.85f, side > 0 ? 0.55f : 0.5f);
+			}
+		}
+	// cracks out across the floor
+	for (int k = 0; k < 7; k++)
+	{
+		float a = frand(0, 6.2832f), len = R * frand(1.6f, 2.4f), px = x + cosf(a) * R * 1.2f, py = y + sinf(a) * R * 1.2f;
+		for (float t = 0; t < len - R * 1.2f; t += 1)
+		{
+			a += frand(-0.35f, 0.35f);
+			px += cosf(a); py += sinf(a);
+			dpx(px, py, 0.05f, 0.05f, 0.05f, 0.55f * (1 - t / len));
+		}
+	}
+	// rubble
+	for (int k = 0; k < (int)(R * 2); k++)
+	{
+		float a = frand(0, 6.2832f), d = frand(R * 1.1f, R * 2.2f), c = frand(0.15f, 0.45f);
+		dpx(x + cosf(a) * d, y + sinf(a) * d, c, c * 0.92f, c * 0.85f, 0.8f);
+	}
+}
+
 static void blood(float x, float y, float big)
 {
 	// a ragged pool
@@ -920,6 +975,7 @@ void effects_draw_decals(void)
 		if (d->kind == D_SCORCH) scorch(d->x, d->y, d->size);
 		else if (d->kind == D_BLOOD) blood(d->x, d->y, d->size);
 		else if (d->kind == D_SCRAP) scrap(d->x, d->y, d->size);
+		else if (d->kind == D_CRATER) crater(d->x, d->y, d->size);
 		else if (d->kind == D_TREAD)
 		{
 			// two tracks either side, each a short dark bar across the way it went
@@ -946,8 +1002,8 @@ void effects_draw_decals(void)
 				for (int i = (int)-R; i <= (int)R; i++)
 				{
 					float dd = sqrtf((float)(i * i + j * j)) / (R * frand(0.7f, 1.2f));
-					if (dd >= 1 || frand(0, 1) < 0.25f) continue;
-					dpx(d->x + i, d->y + j, 0.08f, 0.06f, 0.05f, 0.3f * d->dx * (1 - dd) * frand(0.6f, 1.1f));
+					if (dd >= 1 || frand(0, 1) < 0.2f) continue;
+					dpx(d->x + i, d->y + j, 0.07f, 0.05f, 0.04f, 0.6f * d->dx * powf(1 - dd, 0.7f) * frand(0.6f, 1.1f));
 				}
 		}
 		else if (d->kind == D_CASING)

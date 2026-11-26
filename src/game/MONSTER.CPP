@@ -960,6 +960,7 @@ void bombshotcontrol(char num)
 
 		if (pshot[num][20]++ == pshot[num][21])
 		{
+			sys_event(SYS_EV_EXPLODE, pshot[num][9] + 3, pshot[num][10] + 3, 32 | 512);  // PORT: effects
 			soundplay_at(sd[num][9] + (sd[num][2] >> 1), 3, 0, sound_explo2offset, 500, 1);  // PORT: stereo
 
 			playershotgraphic2[num] = playershotgraphic[num] = spritebuffer + explo32offset;

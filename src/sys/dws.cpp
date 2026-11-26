@@ -167,9 +167,10 @@ void sound_event(int type, int x, int value)
 	{
 	case SYS_EV_EXPLODE:
 	{
-		float s = value / 32.0f;   // 10, 16 or 32 pixels
+		if (value & 512) break;   // a scatter bomb's bomb: the game plays its own sound
+		float s = (value & 255) / 32.0f;   // 10, 16 or 32 pixels
 		start_boom(x, 80, 30, (0.4f + 0.5f * s) * t, (0.4f + 0.6f * s) * a, (0.3f + 0.45f * s) * a, 0.1f * s * a);
-		if (value >= 32) dip_music(0.5f);
+		if ((value & 255) >= 32) dip_music(0.5f);
 		break;
 	}
 	case SYS_EV_BOMB:

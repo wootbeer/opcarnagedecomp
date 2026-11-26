@@ -69,7 +69,7 @@ enum
 {
 	SYS_EV_FIRE = 1,   // player fired; value = shootrotation (0-7)
 	SYS_EV_HIT,        // player shot hit something; value = shot type
-	SYS_EV_EXPLODE,    // explosion made; value = its size (10, 16, 32)
+	SYS_EV_EXPLODE,    // explosion made; value = its size (10, 16, 32), | 256 a scatter bomb's, | 512 one going off on its own
 	SYS_EV_BLOOD,      // blood explosion made
 	SYS_EV_HURT,       // player hurt; value = damage
 	SYS_EV_DEATH,      // player died

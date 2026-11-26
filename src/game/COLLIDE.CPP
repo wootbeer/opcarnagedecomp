@@ -95,7 +95,7 @@ void pshotcollision(void)
 					{
 						if (playershotgraphic2[count2] == spritebuffer + bomboffset)
 						{
-							sys_event(SYS_EV_EXPLODE, pshot[count2][9] + 3, pshot[count2][10] + 3, 32);  // PORT: effects
+							sys_event(SYS_EV_EXPLODE, pshot[count2][9] + 3, pshot[count2][10] + 3, 32 | 256);  // PORT: effects (256: from the scatter bomb)
 							soundplay(3, 0, sound_explo2offset, 500, 1);
 							playershotgraphic2[count2] = playershotgraphic[count2] = spritebuffer + explo32offset;
 							pshot[count2][2] = pshot[count2][3] = 40;
@@ -211,7 +211,7 @@ void pshotwallcollision(void)
 				}
 				else if (playershotgraphic2[count] == spritebuffer + bomboffset)
 				{
-					sys_event(SYS_EV_EXPLODE, pshot[count][9] + 3, pshot[count][10] + 3, 32);  // PORT: effects
+					sys_event(SYS_EV_EXPLODE, pshot[count][9] + 3, pshot[count][10] + 3, 32 | 256);  // PORT: effects (256: from the scatter bomb)
 					soundplay(3, 0, sound_explo2offset, 500, 1);
 
 					playershotgraphic2[count] = playershotgraphic[count] = spritebuffer + explo32offset;

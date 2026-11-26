@@ -157,6 +157,9 @@ clearhud:
                   '\t} while (letter != 13 && letter != 27);\n\tsys_text_input(0);  // PORT\n\tkeybstatus[28] = keybstatus[1] = 0;\n', name)
     # Controls: twin-stick (and mouse) aim, in 8 or 16 directions
     if name == 'MONSTER.CPP':
+        # a scatter bomb's bombs going off on their own: an event too (512), for the debris
+        s = patch(s, '\t\tif (pshot[num][20]++ == pshot[num][21])\n\t\t{\n',
+                  '\t\tif (pshot[num][20]++ == pshot[num][21])\n\t\t{\n\t\t\tsys_event(SYS_EV_EXPLODE, pshot[num][9] + 3, pshot[num][10] + 3, 32 | 512);  // PORT: effects\n', name)
         s = patch(s, '\t\tif (buttonfire == 1 && playerrunningcounter == 0) ctrl = 1;\n',
                   '\t\tif (buttonfire == 1 && playerrunningcounter == 0) ctrl = 1;\n'
                   '\t\tif (sys_aim_dir() >= 0 && playerrunningcounter == 0 && demomode == 0)  // PORT: aim with the right stick or the mouse\n'
@@ -253,9 +256,9 @@ clearhud:
             s = patch(s, '\t\t\t\t\t\tif (playershotgraphic2[%s] == spritebuffer + bomboffset)\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\tsoundplay(3, 0, sound_explo2offset, 500, 1);\n' % c
                       if c == 'count2' else
                       '\t\t\t\telse if (playershotgraphic2[%s] == spritebuffer + bomboffset)\n\t\t\t\t{\n\t\t\t\t\tsoundplay(3, 0, sound_explo2offset, 500, 1);\n' % c,
-                      ('\t\t\t\t\t\tif (playershotgraphic2[%s] == spritebuffer + bomboffset)\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\tsys_event(SYS_EV_EXPLODE, pshot[%s][9] + 3, pshot[%s][10] + 3, 32);  // PORT: effects\n\t\t\t\t\t\t\tsoundplay(3, 0, sound_explo2offset, 500, 1);\n' % (c, c, c))
+                      ('\t\t\t\t\t\tif (playershotgraphic2[%s] == spritebuffer + bomboffset)\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\tsys_event(SYS_EV_EXPLODE, pshot[%s][9] + 3, pshot[%s][10] + 3, 32 | 256);  // PORT: effects (256: from the scatter bomb)\n\t\t\t\t\t\t\tsoundplay(3, 0, sound_explo2offset, 500, 1);\n' % (c, c, c))
                       if c == 'count2' else
-                      ('\t\t\t\telse if (playershotgraphic2[%s] == spritebuffer + bomboffset)\n\t\t\t\t{\n\t\t\t\t\tsys_event(SYS_EV_EXPLODE, pshot[%s][9] + 3, pshot[%s][10] + 3, 32);  // PORT: effects\n\t\t\t\t\tsoundplay(3, 0, sound_explo2offset, 500, 1);\n' % (c, c, c)), name)
+                      ('\t\t\t\telse if (playershotgraphic2[%s] == spritebuffer + bomboffset)\n\t\t\t\t{\n\t\t\t\t\tsys_event(SYS_EV_EXPLODE, pshot[%s][9] + 3, pshot[%s][10] + 3, 32 | 256);  // PORT: effects (256: from the scatter bomb)\n\t\t\t\t\tsoundplay(3, 0, sound_explo2offset, 500, 1);\n' % (c, c, c)), name)
     s = types(s)
     s = s.replace('i16 carnage_main(i16 argc', 'int carnage_main(int argc')
     if name == 'XTERM1.CPP':
