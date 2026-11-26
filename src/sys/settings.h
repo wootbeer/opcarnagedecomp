@@ -25,6 +25,7 @@ enum { LIGHT_OFF, LIGHT_ON, LIGHT_DARK, LIGHT_COUNT };
 enum { IMPACTS_OFF, IMPACTS_ON, IMPACTS_CARNAGE, IMPACTS_COUNT };
 enum { REVERB_OFF, REVERB_LOW, REVERB_MEDIUM, REVERB_HIGH, REVERB_COUNT };
 enum { WIDE_OFF, WIDE_16_9, WIDE_FULL, WIDE_COUNT };
+enum { HUD_DEFAULT, HUD_MINIMAL, HUD_COUNT };
 enum { TOUCH_AUTO, TOUCH_ALWAYS, TOUCH_OFF, TOUCH_COUNT };
 enum { FILTER_OFF, FILTER_LCD, FILTER_CRT, FILTER_CRT_CURVED, FILTER_SCANLINES, FILTER_XBR, FILTER_COUNT };
 enum { BLOOM_OFF, BLOOM_LOW, BLOOM_MEDIUM, BLOOM_HIGH, BLOOM_VERY_HIGH, BLOOM_COUNT };
@@ -35,6 +36,7 @@ struct sys_settings_t
 	int display;         // DISPLAY_*
 	int fullscreen;      // PC
 	int widescreen;      // WIDE_*: the rooms fill a wide screen, status line on top
+	int hud;             // HUD_*: Minimal: small in the corners, no status line
 	int volume;          // percent
 	int touch_mode;      // TOUCH_*, Android
 	int touch_size;      // percent

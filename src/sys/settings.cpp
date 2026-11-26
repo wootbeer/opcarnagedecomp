@@ -99,6 +99,7 @@ void settings_load(void)
 		if (!strcmp(key, "display")) settings.display = v;
 		else if (!strcmp(key, "fullscreen")) settings.fullscreen = v;
 		else if (!strcmp(key, "widescreen")) settings.widescreen = v;
+		else if (!strcmp(key, "hud")) settings.hud = v;
 		else if (!strcmp(key, "volume")) settings.volume = v;
 		else if (!strcmp(key, "touch_mode")) settings.touch_mode = v;
 		else if (!strcmp(key, "refresh_hz")) settings.refresh_hz = v;
@@ -132,6 +133,7 @@ void settings_load(void)
 	clamp(&settings.display, 0, DISPLAY_COUNT - 1);
 	clamp(&settings.fullscreen, 0, 1);
 	clamp(&settings.widescreen, 0, WIDE_COUNT - 1);
+	clamp(&settings.hud, 0, HUD_COUNT - 1);
 	clamp(&settings.volume, 0, 100);
 	clamp(&settings.touch_mode, 0, TOUCH_COUNT - 1);
 	clamp(&settings.touch_size, 25, 300);
@@ -175,7 +177,7 @@ void settings_save(void)
 	fprintf(f, "music_volume=%d\nfx_volume=%d\nvoice_volume=%d\nfx_lighting=%d\naim_stick=%d\ndead_zone=%d\n",
 		settings.music_volume, settings.fx_volume, settings.voice_volume, settings.fx_lighting,
 		settings.aim_stick, settings.dead_zone);
-	fprintf(f, "fx_intensity=%d\nleft_sens=%d\nright_sens=%d\n", settings.fx_intensity, settings.left_sens, settings.right_sens);
+	fprintf(f, "fx_intensity=%d\nleft_sens=%d\nright_sens=%d\nhud=%d\n", settings.fx_intensity, settings.left_sens, settings.right_sens, settings.hud);
 	int ok = fflush(f) == 0 && !ferror(f);
 	fclose(f);
 	if (!ok) { remove(temp); return; }

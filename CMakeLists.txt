@@ -56,6 +56,7 @@ set(SYS_SOURCES
 	src/sys/gl_api.cpp
 	src/sys/draw2d.cpp
 	src/sys/render.cpp
+	src/sys/hud.cpp
 	src/sys/menu.cpp
 	src/sys/effects.cpp
 	src/sys/plat_sdl.cpp

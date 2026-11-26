@@ -22,6 +22,7 @@
 #include <string>
 #include "render.h"
 #include "draw2d.h"
+#include "hud.h"
 #include "sys.h"
 #include "settings.h"
 #include "effects.h"
@@ -586,10 +587,29 @@ static int widescreen_now(int w, int h)
 	return settings.widescreen != WIDE_OFF && sys_videomode == 0x13 && sys_playfield_on && w * 3 > h * 4;
 }
 
+// The rooms without the status line (rows 192-199): Widescreen, or the Minimal HUD
+static int playfield_only(int w, int h)
+{
+	return widescreen_now(w, h) || (settings.hud == HUD_MINIMAL && sys_videomode == 0x13 && sys_playfield_on);
+}
+
 void render_rect(int w, int h, int *x, int *y, int *vw, int *vh)
 {
 	*vw = w;
 	*vh = h;
+	if (!widescreen_now(w, h) && playfield_only(w, h))
+	{
+		// Minimal HUD at 4:3: the playfield's 192 rows as big as they fit
+		*vh = h * 200 / 192;
+		if (settings.display != DISPLAY_STRETCH)
+		{
+			*vw = *vh * 4 / 3;
+			if (*vw > w) { *vw = w; *vh = w * 3 / 4; }
+		}
+		*x = (w - *vw) / 2;
+		*y = (h - *vh * 192 / 200) / 2;
+		return;
+	}
 	if (widescreen_now(w, h))
 	{
 		// the playfield's 192 rows fill the height; the status line's 8 rows
@@ -830,7 +850,7 @@ void render_game(int w, int h)
 	int tw, th;
 	GLuint source, glow_source = 0;
 	glActiveTexture(GL_TEXTURE0);
-	int wide = widescreen_now(w, h);
+	int wide = playfield_only(w, h);   // the 192 playfield rows only
 	if (!sys_playfield_on) decals_clear = 1;   // scorch and blood stay in their room
 	if (layers_on())
 	{
@@ -898,7 +918,7 @@ void render_game(int w, int h)
 
 	int x, y, vw, vh;
 	render_rect(w, h, &x, &y, &vw, &vh);
-	int ph = wide ? h : vh, py = wide ? 0 : y;   // where the picture itself goes
+	int ph = wide ? vh * 192 / 200 : vh, py = y;   // where the picture itself goes
 	float sx, sy;
 	effects_shake(&sx, &sy);
 	glViewport(x + (int)lrintf(sx * vw / 320), h - py - ph - (int)lrintf(sy * vh / 200), vw, ph);
@@ -953,5 +973,6 @@ void render_game(int w, int h)
 		draw2d_additive(0);
 		draw2d_end();
 	}
-	if (wide) draw_hud(w, h, x, vw);
+	if (wide && settings.hud == HUD_MINIMAL) hud_draw_minimal(x, y, vw, vh, w, h);
+	else if (wide) draw_hud(w, h, x, vw);
 }

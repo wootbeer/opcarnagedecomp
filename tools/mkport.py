@@ -268,6 +268,15 @@ clearhud:
                   'void subtractammo(void)\n{\n\tif (sys_cheat(CHEAT_AMMO)) return;  // PORT: cheats\n', name)
         s = patch(s, '\t\t\t\t\tbombs--;\n', '\t\t\t\t\tif (!sys_cheat(CHEAT_BOMBS)) bombs--;  // PORT: cheats\n', name)
     if name == 'XTERM1.CPP':
+        # Minimal HUD: the score and the lives and bombs in the corners are drawn by hud.cpp
+        for line in ('\t\tsetsprite((char far *)digits88 + digit * 68, 304 - count * 8, 0, 200, 0);\n',
+                     '\t\tsetsprite((char far *)digits88 + digit * 68, 272 - count * 8, 0, 200, 0);\n',
+                     '\tsetsprite(spritebuffer + extraanimoffset + (lifeanimcount >> 2) * 148 + 1148, 0, 0, 200, 0);\n',
+                     '\tsetsprite((char far *)digits88 + lives * 68, 14, 2, 200, 0);\n',
+                     '\tsetsprite(spritebuffer + extraanimoffset + (bombanimcount >> 2) * 148 + 5952, 0, 14, 200, 0);\n',
+                     '\tsetsprite((char far *)digits88 + bombs * 68, 14, 16, 200, 0);\n'):
+            tabs = line[:len(line) - len(line.lstrip('\t'))]
+            s = patch(s, line, tabs + 'if (!sys_hud_minimal()) ' + line.lstrip('\t').rstrip('\n') + '  // PORT: Minimal HUD\n', name)
         s = patch(s, '\t\t\tif (nextpowerup != 0) powerup = nextpowerup;\n',
                   '\t\t\tif (nextpowerup != 0) powerup = nextpowerup;\n\t\t\tsys_cheats_frame();  // PORT: cheats\n', name)
     # the power-ups can be on together with the cheats (sys_power: the one picked up, or a cheat)

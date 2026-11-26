@@ -1024,14 +1024,14 @@ void statusline(void)
 	{
 		digit = score2 - score2 / 10 * 10;
 		score2 = score2 / 10;
-		setsprite((char far *)digits88 + digit * 68, 304 - count * 8, 0, 200, 0);
+		if (!sys_hud_minimal()) setsprite((char far *)digits88 + digit * 68, 304 - count * 8, 0, 200, 0);  // PORT: Minimal HUD
 	}
 	score2 = morescore;
 	for (count = 0; count < 4; count++)
 	{
 		digit = score2 - score2 / 10 * 10;
 		score2 = score2 / 10;
-		setsprite((char far *)digits88 + digit * 68, 272 - count * 8, 0, 200, 0);
+		if (!sys_hud_minimal()) setsprite((char far *)digits88 + digit * 68, 272 - count * 8, 0, 200, 0);  // PORT: Minimal HUD
 	}
 
 	score2 = ammo[playerfiringconfig] >> 4;
@@ -1058,14 +1058,14 @@ void statusline(void)
 
 
 
-	setsprite(spritebuffer + extraanimoffset + (lifeanimcount >> 2) * 148 + 1148, 0, 0, 200, 0);
+	if (!sys_hud_minimal()) setsprite(spritebuffer + extraanimoffset + (lifeanimcount >> 2) * 148 + 1148, 0, 0, 200, 0);  // PORT: Minimal HUD
 	if (++lifeanimcount == 20) lifeanimcount = 0;
-	setsprite((char far *)digits88 + lives * 68, 14, 2, 200, 0);
+	if (!sys_hud_minimal()) setsprite((char far *)digits88 + lives * 68, 14, 2, 200, 0);  // PORT: Minimal HUD
 
 
-	setsprite(spritebuffer + extraanimoffset + (bombanimcount >> 2) * 148 + 5952, 0, 14, 200, 0);
+	if (!sys_hud_minimal()) setsprite(spritebuffer + extraanimoffset + (bombanimcount >> 2) * 148 + 5952, 0, 14, 200, 0);  // PORT: Minimal HUD
 	if (++bombanimcount == 24) bombanimcount = 0;
-	setsprite((char far *)digits88 + bombs * 68, 14, 16, 200, 0);
+	if (!sys_hud_minimal()) setsprite((char far *)digits88 + bombs * 68, 14, 16, 200, 0);  // PORT: Minimal HUD
 
 
 

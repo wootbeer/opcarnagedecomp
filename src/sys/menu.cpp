@@ -32,6 +32,7 @@ static int nitems;
 
 static const char *const display_names[] = { "Default", "Stretch", "Integer" };
 static const char *const wide_names[] = { "Off", "16:9", "Full" };
+static const char *const hud_names[] = { "Default", "Minimal" };
 static const char *const intensity_names[] = { "Normal", "Carnage" };
 static const char *const aim_names[] = { "Off", "Aim and fire", "Aim" };
 static const char *const aimdir_names[] = { "8", "16" };
@@ -111,6 +112,7 @@ static void build(void)
 		action("Resume", DO_RESUME);
 		choice("Display", &settings.display, display_names, DISPLAY_COUNT);
 		choice("Widescreen", &settings.widescreen, wide_names, WIDE_COUNT);
+		choice("HUD", &settings.hud, hud_names, HUD_COUNT);
 #ifndef __ANDROID__
 		choice("Full screen", &settings.fullscreen, onoff_names, 2);
 #endif

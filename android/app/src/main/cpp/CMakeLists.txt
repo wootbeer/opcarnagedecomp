@@ -29,6 +29,7 @@ set(SYS_SOURCES
 	${ROOT}/src/sys/settings.cpp
 	${ROOT}/src/sys/draw2d.cpp
 	${ROOT}/src/sys/render.cpp
+	${ROOT}/src/sys/hud.cpp
 	${ROOT}/src/sys/menu.cpp
 	${ROOT}/src/sys/effects.cpp)
 

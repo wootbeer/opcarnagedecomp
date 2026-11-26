@@ -66,6 +66,7 @@ Settings
 F10, Select (Back) on a gamepad, or MENU on the touch controls opens the settings. The game waits while they're open.
 - Display: Default (4:3), Stretch or Integer (whole-number scaling)
 - Widescreen: Off, 16:9 or Full. In the rooms the playfield fills the screen and the status line (weapon, ammo, health, power-up) goes on top of it. Menus and other screens stay 4:3. Off by Default
+- HUD: Default or Minimal. Minimal puts health, weapon and ammo, lives, bombs and the power-up small in the top left and the score in the top right, and the playfield fills the picture without the status line
 - Full screen (PC)
 - Sound:
   - Volume, and a level each for Music, Sound effects and Voices (the announcer and the player's shouts)

@@ -8,6 +8,7 @@ Unreleased
 - More effects: Wall marks (bullet holes, scorch from fire, lighter scorch from plasma) and Shell casings. Off by Default
 - Widescreen: the weapon name and health bar get the same drop shadow as the rest of the status line
 - Lava glow colours the enemies a little less
+- HUD setting: Minimal, like gotandroid. Health on top, then weapon and ammo, lives and bombs, the power-up, small in the top left; the score in the top right
 - Controls: Left and Right stick sensitivity
 - About page in the settings. Version 0.3.0 (Android reads its version from src/sys/version.h)
 - Fixed Wall marks and Shell casings leaving no marks unless Scorch and blood or Tread marks was on too
