@@ -15,20 +15,40 @@
 		android:banner="@drawable/banner"
 		android:label="@string/app_name"
 		android:isGame="true"
+		android:appCategory="game"
 		android:theme="@style/CarnageTheme">
 		<activity
 			android:name=".CarnageActivity"
 			android:label="@string/app_name"
 			android:launchMode="singleTask"
 			android:screenOrientation="sensorLandscape"
-			android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode"
+			android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|uiMode|layoutDirection|locale|fontScale"
 			android:windowSoftInputMode="adjustNothing"
+			android:preferMinimalPostProcessing="true"
 			android:exported="true">
 			<intent-filter>
 				<action android:name="android.intent.action.MAIN" />
 				<category android:name="android.intent.category.LAUNCHER" />
 				<category android:name="android.intent.category.LEANBACK_LAUNCHER" />
 			</intent-filter>
+			<meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
 		</activity>
+
+		<!-- The Share log shortcut: the share sheet with the game's logs, without starting the game. -->
+		<activity
+			android:name=".ShareLogActivity"
+			android:label="@string/share_log"
+			android:theme="@android:style/Theme.Translucent.NoTitleBar"
+			android:taskAffinity=""
+			android:excludeFromRecents="true"
+			android:noHistory="true"
+			android:exported="false" />
+
+		<!-- Hands the shared log to the app it's shared with (read-only, by grant only). -->
+		<provider
+			android:name=".LogProvider"
+			android:authorities="${applicationId}.logs"
+			android:exported="false"
+			android:grantUriPermissions="true" />
 	</application>
 </manifest>

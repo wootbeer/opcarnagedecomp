@@ -80,6 +80,7 @@ F10, Select (Back) on a gamepad, or MENU on the touch controls opens the setting
 - Level select: Up and Down pick a level on the password screen, then Enter starts it. On by Default
 - Touch controls: Auto, Always or Off. Off leaves just the MENU button (Android)
 - Touch size and opacity (Android)
+- Share log (Android): sends the game's log, to help fix problems on your phone. Also on the app icon's long-press menu, and offered after a crash
 - Cheats: God mode, Unlimited ammo, Unlimited bombs, Always power weapons, Always triple, Always shield, Always killer. All off by Default. They can be on together
 - Screen rate (Android, on screens that can change): Default lets the phone pick, or pick one of the rates the screen has (60 Hz saves battery on 90 and 120 Hz phones)
 - Effects: muzzle flash, sparks, explosions (smoke, shockwave rings and glow), screen shake, damage flash and rumble. All off by Default
@@ -155,6 +156,7 @@ Layout
 - `src/sys/main.cpp`, `plat_sdl.cpp` The PC shell on SDL2 and OpenGL
 - `android/` The Android project. Its shell is in `android/app/src/main`
 - `tools/mkport.py` Makes `src/game` from `decomp/src`
+- `tools/check_shaders.sh` Checks every shader the way phones compile them (needs glslangValidator)
 
 The game code is kept as close to the decomp as possible. Changes are marked `PORT:`.  
 To remake it after changing the decomp:

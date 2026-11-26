@@ -176,6 +176,18 @@ static const char *bloom_blur_src =
 static GLuint compile(GLenum type, const char *src)
 {
 	const char *parts[2] = { GL_SHADER_PREFIX, src };
+#define DUMP_TAG "render"
+#ifndef __ANDROID__
+	// checking: CARNAGE_DUMP_SHADERS=dir writes each shader as GLSL ES would see it
+	if (const char *dir = getenv("CARNAGE_DUMP_SHADERS"))
+	{
+		static int n;
+		char name[512];
+		snprintf(name, sizeof name, "%s/%s%03d.%s", dir, DUMP_TAG, n++, type == GL_VERTEX_SHADER ? "vert" : "frag");
+		if (FILE *f = fopen(name, "w")) { fprintf(f, "#version 100\nprecision mediump float;\n%s", src); fclose(f); }
+	}
+#endif
+#undef DUMP_TAG
 	GLuint s = glCreateShader(type);
 	glShaderSource(s, 2, parts, NULL);
 	glCompileShader(s);
@@ -457,6 +469,10 @@ void render_setup(void)
 	be_step = glGetUniformLocation(bloom_extract, "Step");
 	bb_step = glGetUniformLocation(bloom_blur, "Step");
 	draw2d_setup();
+#ifndef __ANDROID__
+	if (getenv("CARNAGE_DUMP_SHADERS"))   // checking: every filter, not just the one in use
+		for (int i = 0; i < FILTER_COUNT; i++) build(&programs[i], i);
+#endif
 }
 
 static const GLfloat quad[] = { -1, -1, 1, -1, -1, 1, 1, 1 };

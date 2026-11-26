@@ -21,7 +21,7 @@ struct item
 	int disabled;
 };
 
-enum { DO_RESUME = 1, DO_REMAP, DO_QUIT, DO_RESET, DO_BACK, DO_EFFECTS, DO_ALL_ON, DO_ALL_OFF, DO_PICTURE, DO_ACCESS, DO_SOUND, DO_CONTROLS, DO_MORE, DO_CHEATS };
+enum { DO_RESUME = 1, DO_REMAP, DO_QUIT, DO_RESET, DO_BACK, DO_EFFECTS, DO_ALL_ON, DO_ALL_OFF, DO_PICTURE, DO_ACCESS, DO_SOUND, DO_CONTROLS, DO_MORE, DO_CHEATS, DO_SHARELOG };
 
 static int open_state, page, selected;
 static int changed, quit;
@@ -40,6 +40,8 @@ static const char *const onoff_names[] = { "Off", "On" };
 static const char *const touch_names[] = { "Auto", "Always", "Off" };
 
 // Screen rate (Android): Default, then the rates this screen can run at
+static int share_log;   // Share log picked (Android)
+
 static int rates[8], nrates, rate_index;
 static char rate_text[8][16];
 static const char *rate_names[9] = { "Default" };
@@ -123,6 +125,9 @@ static void build(void)
 		action("Accessibility", DO_ACCESS);
 		action("Controls", DO_CONTROLS);
 		action("Cheats", DO_CHEATS);
+#ifdef __ANDROID__
+		action("Share log", DO_SHARELOG);
+#endif
 		action("Quit", DO_QUIT);
 	}
 	else if (page == PAGE_PICTURE)
@@ -261,6 +266,13 @@ int menu_changed(void)
 	return c;
 }
 
+int menu_share_log(void)
+{
+	int s = share_log;
+	share_log = 0;
+	return s;
+}
+
 int menu_quit(void)
 {
 	int q = quit;
@@ -312,6 +324,7 @@ static void activate(item *it)
 	case DO_CONTROLS: set_page(PAGE_CONTROLS); break;
 	case DO_MORE: set_page(PAGE_MORE); break;
 	case DO_CHEATS: set_page(PAGE_CHEATS); break;
+	case DO_SHARELOG: share_log = 1; break;
 	case DO_ALL_ON:
 	case DO_ALL_OFF:
 		settings.fx_muzzle = settings.fx_sparks = settings.fx_explosions = settings.fx_shake =

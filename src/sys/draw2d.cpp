@@ -5,6 +5,8 @@
 #include "textfont.h"
 #include <math.h>
 #include <string.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 void sys_log(const char *fmt, ...);
 
@@ -75,6 +77,18 @@ static const char *text_fs =
 static GLuint compile(GLenum type, const char *src)
 {
 	const char *parts[2] = { GL_SHADER_PREFIX, src };
+#define DUMP_TAG "draw2d"
+#ifndef __ANDROID__
+	// checking: CARNAGE_DUMP_SHADERS=dir writes each shader as GLSL ES would see it
+	if (const char *dir = getenv("CARNAGE_DUMP_SHADERS"))
+	{
+		static int n;
+		char name[512];
+		snprintf(name, sizeof name, "%s/%s%03d.%s", dir, DUMP_TAG, n++, type == GL_VERTEX_SHADER ? "vert" : "frag");
+		if (FILE *f = fopen(name, "w")) { fprintf(f, "#version 100\nprecision mediump float;\n%s", src); fclose(f); }
+	}
+#endif
+#undef DUMP_TAG
 	GLuint s = glCreateShader(type);
 	glShaderSource(s, 2, parts, NULL);
 	glCompileShader(s);

@@ -22,9 +22,12 @@
 #include <pthread.h>
 #include <unistd.h>
 #include <stdio.h>
+#include <string.h>
 #include <math.h>
 
 int carnage_main(int argc, char *argv[]);
+void plat_crash_reports(void);
+void plat_audio_info(int rate, int frames);
 
 static JavaVM *jvm;
 static jobject activity, view;
@@ -203,6 +206,17 @@ static int gl_setup(ANativeWindow *win)
 	if (!config) goto fail;
 	if (eglGetConfigAttrib(display, config, EGL_NATIVE_VISUAL_ID, &format) && format)
 		ANativeWindow_setBuffersGeometry(win, 0, 0, format);
+	{
+		EGLint r = 0, g = 0, b = 0, a = 0, depth = 0, samples = 0;
+		eglGetConfigAttrib(display, config, EGL_RED_SIZE, &r);
+		eglGetConfigAttrib(display, config, EGL_GREEN_SIZE, &g);
+		eglGetConfigAttrib(display, config, EGL_BLUE_SIZE, &b);
+		eglGetConfigAttrib(display, config, EGL_ALPHA_SIZE, &a);
+		eglGetConfigAttrib(display, config, EGL_DEPTH_SIZE, &depth);
+		eglGetConfigAttrib(display, config, EGL_SAMPLES, &samples);
+		sys_log("EGL: %s, config R%dG%dB%dA%d depth %d samples %d, window format %d",
+			eglQueryString(display, EGL_VENDOR), r, g, b, a, depth, samples, format);
+	}
 	context = eglCreateContext(display, config, EGL_NO_CONTEXT, context_attr);
 	if (context == EGL_NO_CONTEXT) goto fail;
 	surface = eglCreateWindowSurface(display, config, win, NULL);
@@ -210,14 +224,23 @@ static int gl_setup(ANativeWindow *win)
 	if (!eglMakeCurrent(display, surface, surface, context)) goto fail;
 	eglSwapInterval(display, 1);
 	{
-		const char *renderer = (const char *)glGetString(GL_RENDERER), *version = (const char *)glGetString(GL_VERSION);
-		__android_log_print(ANDROID_LOG_INFO, "Carnage", "GL: %s | %s", renderer ? renderer : "?", version ? version : "?");
+		static int logged;   // once a run: the surface comes and goes
+		if (!logged++)
+		{
+			const char *vendor = (const char *)glGetString(GL_VENDOR), *renderer = (const char *)glGetString(GL_RENDERER);
+			const char *version = (const char *)glGetString(GL_VERSION), *glsl = (const char *)glGetString(GL_SHADING_LANGUAGE_VERSION);
+			sys_log("GL: %s | %s | %s | %s", vendor ? vendor : "?", renderer ? renderer : "?", version ? version : "?", glsl ? glsl : "?");
+			GLint range[2] = { 0, 0 }, precision = 0, maxtex = 0;
+			glGetShaderPrecisionFormat(GL_FRAGMENT_SHADER, GL_HIGH_FLOAT, range, &precision);
+			glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxtex);
+			sys_log("GL: fragment highp %s (precision %d), max texture %d", precision ? "yes" : "no", precision, maxtex);
+		}
 	}
 	render_setup();
 	return 1;
 
 fail:
-	__android_log_print(ANDROID_LOG_ERROR, "Carnage", "EGL setup failed: 0x%x", eglGetError());
+	sys_log("EGL setup failed: 0x%x", eglGetError());
 	gl_teardown();
 	return 0;
 }
@@ -428,6 +451,7 @@ static void renderthread(void)
 			}
 		}
 		if (menu_quit() && env) call_void(env, activity, "gameFinished");
+		if (menu_share_log() && env) call_void(env, activity, "shareLog");
 
 		// the game waits while the menu is open or the app is in the background
 		int hold = app_paused || menu_is_open();
@@ -457,13 +481,32 @@ static void renderthread(void)
 			plat_delay(10);
 			continue;
 		}
+		{
+			// how fast it runs, every 30 seconds, for reports from slow phones
+			static uint64_t since = plat_ticks_us(), last = since, slowest;
+			static unsigned frames, game_frames = sys_frames_shown;
+			uint64_t t = plat_ticks_us();
+			if (t - last > slowest) slowest = t - last;
+			last = t;
+			frames++;
+			if (t - since >= 30000000)
+			{
+				float s = (t - since) / 1e6f;
+				sys_log("speed: %.1f frames a second drawn, %.1f from the game, slowest %.1f ms, %dx%d",
+					frames / s, (sys_frames_shown - game_frames) / s, slowest / 1000.0f, w, h);
+				since = t;
+				frames = 0;
+				slowest = 0;
+				game_frames = sys_frames_shown;
+			}
+		}
 		render_game(w, h);   // the picture, effects and the Widescreen status line
 		if (!menu_is_open()) touch_draw(&tv, w, h);
 		menu_draw(w, h);
 		if (!eglSwapBuffers(display, surface))
 		{
 			// lost the context (some devices after a pause): start over on the next window
-			__android_log_print(ANDROID_LOG_WARN, "Carnage", "eglSwapBuffers: 0x%x", eglGetError());
+			sys_log("eglSwapBuffers failed: 0x%x, starting the screen over", eglGetError());
 			gl_teardown();
 			pthread_mutex_lock(&lock);
 			if (!window_changed && window)
@@ -524,11 +567,34 @@ JNIEXPORT void JNICALL Java_wootbeer_opcarnage_CarnageView_nativeStart(JNIEnv *e
 	snprintf(sys_datadir, sizeof sys_datadir, "%s", dir);
 	env->ReleaseStringUTFChars(datadir, dir);
 
+	plat_crash_reports();
+	sys_log("Operation Carnage starting");
 	settings_load();
+	{
+		// the settings, for reports
+		char path[1100], line[128], all[4096] = "";
+		snprintf(path, sizeof path, "%s/opcarnage.ini", sys_datadir);
+		if (FILE *f = fopen(path, "r"))
+		{
+			while (fgets(line, sizeof line, f) && strlen(all) < sizeof all - 140)
+			{
+				line[strcspn(line, "\r\n")] = 0;
+				strcat(all, line);
+				strcat(all, " ");
+			}
+			fclose(f);
+		}
+		sys_log("settings: %s", all[0] ? all : "Default");
+	}
 	sys_text_install();
 	sys_timer_start();
 	plat_thread(renderthread, "display");
 	plat_thread(gamethread, "carnage");
+}
+
+JNIEXPORT void JNICALL Java_wootbeer_opcarnage_CarnageView_nativeAudioInfo(JNIEnv *env, jclass c, jint rate, jint frames)
+{
+	plat_audio_info(rate, frames);
 }
 
 JNIEXPORT void JNICALL Java_wootbeer_opcarnage_CarnageView_nativeRates(JNIEnv *env, jclass c, jintArray hz)

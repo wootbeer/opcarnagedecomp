@@ -66,6 +66,7 @@ public class CarnageView extends SurfaceView implements SurfaceHolder.Callback,
 		}
 		scanForGamepads();
 		nativeRates(activity.refreshRates());
+		nativeAudioInfo(activity.audioRate(), activity.audioFrames());
 		nativeStart(activity, this, activity.getFilesDir().getAbsolutePath(),
 				getResources().getDisplayMetrics().density);
 	}
@@ -455,6 +456,8 @@ public class CarnageView extends SurfaceView implements SurfaceHolder.Callback,
 										   float density);
 
 	private static native void nativeRates(int[] hz);
+
+	private static native void nativeAudioInfo(int rate, int frames);
 
 	private static native void nativeTouch(int action, int pointer, float x, float y);
 

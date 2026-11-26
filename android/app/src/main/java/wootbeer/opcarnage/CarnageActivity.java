@@ -1,6 +1,9 @@
 package wootbeer.opcarnage;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.database.Cursor;
 import android.graphics.Color;
@@ -38,15 +41,73 @@ public class CarnageActivity extends Activity {
 
 	private CarnageView carnageView;
 
+	/** The game runs once per process; its logs are rotated once, at its start. */
+	private static boolean runStarted;
+
 	@Override
 	protected void onCreate(Bundle savedInstanceState) {
 		super.onCreate(savedInstanceState);
-		setImmersive();
-		if (haveData()) {
-			launchGame();
-		} else {
-			showDataPicker(null);
+		boolean lastRunCrashed = false;
+		if (!runStarted) {
+			runStarted = true;
+			lastRunCrashed = LogFiles.startRun(this);
+			LogFiles.catchJavaCrashes(getApplicationContext());
 		}
+		setImmersive();
+		if (!haveData()) {
+			showDataPicker(null);
+		} else if (lastRunCrashed) {
+			offerLogAfterCrash();
+		} else {
+			launchGame();
+		}
+	}
+
+	/**
+	 * Asks whether to share the log of the run that crashed, before the game starts again, so a
+	 * game that crashes at once still lets the player share its log.
+	 */
+	private void offerLogAfterCrash() {
+		new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+				.setTitle("The game closed unexpectedly")
+				.setMessage("Share its log to help fix the problem? It has your device's model, its "
+						+ "graphics driver and the game's messages, nothing personal.\n\n"
+						+ "You can share it later too: Share log in the settings, or long-press the app icon.")
+				.setPositiveButton("Share", new DialogInterface.OnClickListener() {
+					@Override
+					public void onClick(DialogInterface dialog, int which) {
+						shareLog();
+					}
+				})
+				.setNegativeButton("Not now", null)
+				.setOnDismissListener(new DialogInterface.OnDismissListener() {
+					@Override
+					public void onDismiss(DialogInterface dialog) {
+						if (carnageView == null) {
+							launchGame();
+						}
+					}
+				})
+				.show();
+	}
+
+	/** Called from native code (Share log in the settings), and after a crash. */
+	@SuppressWarnings("unused")
+	public void shareLog() {
+		runOnUiThread(new Runnable() {
+			@Override
+			public void run() {
+				Intent share = LogFiles.shareIntent(CarnageActivity.this);
+				if (share == null) {
+					return;
+				}
+				try {
+					startActivity(share);
+				} catch (ActivityNotFoundException e) {
+					android.util.Log.e("Carnage", "Nothing to share the log with", e);
+				}
+			}
+		});
 	}
 
 	private boolean haveData() {
@@ -63,6 +124,26 @@ public class CarnageActivity extends Activity {
 		setContentView(carnageView);
 		carnageView.requestFocus();
 		getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+	}
+
+	// ---- the phone's own audio output, so the sound's buffers are never smaller ----
+
+	int audioRate() {
+		return audioProperty(android.media.AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE);
+	}
+
+	int audioFrames() {
+		return audioProperty(android.media.AudioManager.PROPERTY_OUTPUT_FRAMES_PER_BUFFER);
+	}
+
+	private int audioProperty(String name) {
+		try {
+			android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
+			String value = am != null ? am.getProperty(name) : null;
+			return value != null ? Integer.parseInt(value) : 0;
+		} catch (Exception e) {
+			return 0;
+		}
 	}
 
 	// ---- Screen rate ----
@@ -125,6 +206,7 @@ public class CarnageActivity extends Activity {
 		runOnUiThread(new Runnable() {
 			@Override
 			public void run() {
+				LogFiles.markNotRunning(CarnageActivity.this);
 				finishAndRemoveTask();
 				// the game can't be started twice in one process
 				Process.killProcess(Process.myPid());
@@ -300,6 +382,7 @@ public class CarnageActivity extends Activity {
 	@Override
 	protected void onPause() {
 		super.onPause();
+		LogFiles.markNotRunning(this);
 		if (carnageView != null) {
 			carnageView.setAppPaused(true);
 		}
@@ -309,6 +392,7 @@ public class CarnageActivity extends Activity {
 	protected void onResume() {
 		super.onResume();
 		setImmersive();
+		LogFiles.markRunning(this);
 		if (carnageView != null) {
 			carnageView.setAppPaused(false);
 		}

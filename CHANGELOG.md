@@ -8,6 +8,8 @@ Unreleased
 - More effects: Wall marks (bullet holes, scorch from fire, lighter scorch from plasma) and Shell casings. Off by Default
 - Widescreen: the weapon name and health bar get the same drop shadow as the rest of the status line
 - Lava glow colours the enemies a little less
+- Android: Share log, in the settings, on the app icon's long-press menu, and offered after a crash. The log has the phone's model, its graphics driver, the settings, how fast the game runs and the game's messages
+- Android: the game no longer restarts when the screen's size or density changes (DeX, foldables), and asks TVs for their game mode
 - Cheats page: God mode, Unlimited ammo, Unlimited bombs, Always power weapons, Always triple, Always shield, Always killer
 - Android: Screen rate setting, for phones with 90 or 120 Hz screens
 - Faster on weak phones: the effects' pixels are drawn in batches instead of one at a time
