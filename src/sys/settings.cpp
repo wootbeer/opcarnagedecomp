@@ -51,6 +51,7 @@ void settings_defaults(void)
 	settings.more_voices = settings.stereo = settings.bass = settings.variety = 0;
 	settings.impacts = IMPACTS_OFF;
 	settings.music_volume = settings.fx_volume = settings.voice_volume = 100;
+	settings.gun_volume = settings.explosion_volume = 100;
 	settings.reverb = REVERB_OFF;
 }
 
@@ -122,6 +123,8 @@ void settings_load(void)
 		else if (!strcmp(key, "music_volume")) settings.music_volume = v;
 		else if (!strcmp(key, "fx_volume")) settings.fx_volume = v;
 		else if (!strcmp(key, "voice_volume")) settings.voice_volume = v;
+		else if (!strcmp(key, "gun_volume")) settings.gun_volume = v;
+		else if (!strcmp(key, "explosion_volume")) settings.explosion_volume = v;
 		else if (!strncmp(key, "map_", 4))
 		{
 			for (int i = 0; i < PAD_NREMAP; i++)
@@ -158,6 +161,8 @@ void settings_load(void)
 	clamp(&settings.music_volume, 0, 100);
 	clamp(&settings.fx_volume, 0, 100);
 	clamp(&settings.voice_volume, 0, 100);
+	clamp(&settings.gun_volume, 0, 100);
+	clamp(&settings.explosion_volume, 0, 100);
 }
 
 void settings_save(void)
@@ -180,7 +185,7 @@ void settings_save(void)
 	fprintf(f, "music_volume=%d\nfx_volume=%d\nvoice_volume=%d\nfx_lighting=%d\naim_stick=%d\ndead_zone=%d\n",
 		settings.music_volume, settings.fx_volume, settings.voice_volume, settings.fx_lighting,
 		settings.aim_stick, settings.dead_zone);
-	fprintf(f, "fx_intensity=%d\nleft_sens=%d\nright_sens=%d\nhud=%d\ntouch_fire=%d\n", settings.fx_intensity, settings.left_sens, settings.right_sens, settings.hud, settings.touch_fire);
+	fprintf(f, "fx_intensity=%d\nleft_sens=%d\nright_sens=%d\nhud=%d\ntouch_fire=%d\ngun_volume=%d\nexplosion_volume=%d\n", settings.fx_intensity, settings.left_sens, settings.right_sens, settings.hud, settings.touch_fire, settings.gun_volume, settings.explosion_volume);
 	int ok = fflush(f) == 0 && !ferror(f);
 	fclose(f);
 	if (!ok) { remove(temp); return; }

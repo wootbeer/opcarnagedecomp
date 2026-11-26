@@ -69,7 +69,7 @@ F10, Select (Back) on a gamepad, or MENU on the touch controls opens the setting
 - HUD: Default or Minimal. Minimal puts health, weapon and ammo, lives, bombs and the power-up small in the top left and the score in the top right, and the playfield fills the picture without the status line
 - Full screen (PC)
 - Sound:
-  - Volume, and a level each for Music, Sound effects and Voices (the announcer and the player's shouts)
+  - Volume, and a level each for Music, Sound effects, Gunfire (your weapons), Explosions and Voices (the announcer and the player's shouts)
   - More channels: 8 voices instead of 4, so explosions and shots don't cut each other off
   - Stereo: sounds come from where they happen on screen
   - Reverb: Off, Low, Medium or High, on the sound effects

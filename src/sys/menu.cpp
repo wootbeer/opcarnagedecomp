@@ -156,6 +156,8 @@ static void build(void)
 		number("Volume", &settings.volume, 0, 10, 11);
 		number("Music", &settings.music_volume, 0, 10, 11);
 		number("Sound effects", &settings.fx_volume, 0, 10, 11);
+		number("Gunfire", &settings.gun_volume, 0, 10, 11);
+		number("Explosions", &settings.explosion_volume, 0, 10, 11);
 		number("Voices", &settings.voice_volume, 0, 10, 11);
 		choice("More channels", &settings.more_voices, onoff_names, 2);
 		choice("Stereo", &settings.stereo, onoff_names, 2);

@@ -48,7 +48,7 @@ struct voice
 
 // What a voice is playing: the Music, Sound effects and Voices levels, and
 // the player's gun gets the most body from Heavy impacts
-enum { KIND_FX, KIND_GUN, KIND_MUSIC, KIND_VOICE };
+enum { KIND_FX, KIND_GUN, KIND_MUSIC, KIND_VOICE, KIND_EXPLOSION, KIND_COUNT };
 
 static voice voices[NVOICES];
 static int device;
@@ -355,17 +355,24 @@ static int step_var(voice *vc, float *sample)
 	return 0;
 }
 
-// The Music, Sound effects and Voices levels, percent
+// The Music, Sound effects, Gunfire, Explosions and Voices levels, percent
 static int kind_volume(int kind)
 {
-	return kind == KIND_MUSIC ? settings.music_volume : kind == KIND_VOICE ? settings.voice_volume : settings.fx_volume;
+	switch (kind)
+	{
+	case KIND_MUSIC: return settings.music_volume;
+	case KIND_VOICE: return settings.voice_volume;
+	case KIND_GUN: return settings.gun_volume;
+	case KIND_EXPLOSION: return settings.explosion_volume;
+	default: return settings.fx_volume;
+	}
 }
 
 // Default: as the original, the 8-bit sum clipped like the Sound Blaster's DAC
 static void mix_default(short *out, int n, int volume)
 {
-	int level[4];
-	for (int k = 0; k < 4; k++) level[k] = kind_volume(k);
+	int level[KIND_COUNT];
+	for (int k = 0; k < KIND_COUNT; k++) level[k] = kind_volume(k);
 	for (int i = 0; i < n; i++)
 	{
 		int sum = 0, ended = 0;
@@ -394,8 +401,8 @@ static void mix_enhanced(short *out, int n, int volume)
 	if (rv != last_reverb) { reverb_setup(); last_reverb = rv; }
 	if (settings.bass != last_bass) { shelf_setup(150, 9); last_bass = settings.bass; }
 	float gain = volume / 256.0f;
-	float level[4];
-	for (int k = 0; k < 4; k++) level[k] = kind_volume(k) / 100.0f;
+	float level[KIND_COUNT];
+	for (int k = 0; k < KIND_COUNT; k++) level[k] = kind_volume(k) / 100.0f;
 	// Heavy impacts: the low end of the gun and the other effects, added again
 	float gun_body = settings.impacts == IMPACTS_CARNAGE ? 1.8f : settings.impacts ? 1.1f : 0;
 	float fx_body = settings.impacts == IMPACTS_CARNAGE ? 0.9f : settings.impacts ? 0.5f : 0;
@@ -611,16 +618,12 @@ i16 dws_DPlay(dws_DPLAY far *dplay)
 			else if ((voice_buffer && dplay->snd == voice_buffer) || dplay->snd == soundbuffer + sound_ouhoffset
 				|| dplay->snd == soundbuffer + sound_yehaoffset) vc->kind = KIND_VOICE;
 			else if (dplay == &dplay2) vc->kind = KIND_GUN;
+			else if (dplay->snd == soundbuffer + sound_explo1offset || dplay->snd == soundbuffer + sound_explo2offset
+				|| dplay->snd == soundbuffer + sound_splitteroffset) vc->kind = KIND_EXPLOSION;
 			else vc->kind = KIND_FX;
 			pan_gains(vc->kind == KIND_MUSIC ? -1 : x, &vc->left, &vc->right);
 			vc->rate = 1; vc->frac = 0; vc->gain = 1; vc->send = 1; vc->tone = 1; vc->lp = 0;
-#ifdef __ANDROID__
-			// with Stereo or Sound variety everything else sits a little further
-			// away; on a phone's small speakers the player's guns, always closest,
-			// stick out, so they come down a touch (-1.4 dB)
-			if (vc->kind == KIND_GUN && (settings.stereo || settings.variety)) vc->gain = 0.85f;
-#endif
-			if (settings.variety && (vc->kind == KIND_FX || vc->kind == KIND_GUN))
+			if (settings.variety && vc->kind != KIND_MUSIC && vc->kind != KIND_VOICE)
 			{
 				// a touch higher or lower each time, so a sound heard again and
 				// again isn't quite the same

@@ -94,6 +94,8 @@ struct sys_settings_t
 	int impacts;         // IMPACTS_*: booms under explosions, kicks under shots, thuds on hits, music dips
 	int music_volume;    // percent, of Volume
 	int fx_volume;
+	int gun_volume;      // the player's weapons, percent
+	int explosion_volume;
 	int voice_volume;
 	// Accessibility
 	int reduce_flash;    // softer flashes

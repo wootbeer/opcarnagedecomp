@@ -4,7 +4,7 @@ Changelog
 Unreleased
 ----------
 - Gamepad: the A that picks Resume in the settings no longer also goes to the game (it could answer Yes to the quit question)
-- Android: with Stereo or Sound variety on, your weapons are a little quieter, so they don't stand out over everything on phone speakers
+- Sound: Gunfire and Explosions levels of their own. Sound effects covers the rest
 
 0.3.0
 -----
