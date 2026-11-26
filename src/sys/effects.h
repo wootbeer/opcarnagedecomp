@@ -33,6 +33,10 @@ void effects_draw_decals(void);
 // (ox + gx * sx, oy + gy * sy).
 void effects_draw_crackle(float ox, float oy, float sx, float sy, int shots, int bar);
 
+// The strongest light this frame, for the moving shadows: its strength 0..1
+// (0: none) and where it is
+float effects_main_light(float *x, float *y);
+
 // this frame's lights, added up on black
 void effects_draw_lights(void);
 

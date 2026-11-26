@@ -157,7 +157,7 @@ static void ring(float x, float y, float from, float to, float life, float a, fl
 // A light for the Lighting setting (separate from the glows, which have their own switch)
 static void light(float x, float y, float radius, float life, float r, float g, float b, float a)
 {
-	if (!settings.fx_lighting) return;
+	if (!settings.fx_lighting && !settings.fx_dynshadows) return;
 	particle *p = spawn(P_LIGHT, x, y, life);
 	if (!p) return;
 	p->size = radius;
@@ -1016,4 +1016,19 @@ void effects_draw_crackle(float ox, float oy, float sx, float sy, int shots, int
 		float end = 118 + health * 8.0f, from = 118 + crand() * (end - 124);
 		arc(from, 195 + crand() * 2, crand() < 0.5f ? 0 : 3.1416f, 5 + (int)(crand() * 8), 0.55f, 1, 0.6f, 0.7f * k, 1);
 	}
+}
+
+// The strongest light this frame (Moving shadows): where it is and how
+// strong, 0..1; 0 when there's none
+float effects_main_light(float *x, float *y)
+{
+	float best = 0;
+	for (int i = 0; i < nparts; i++)
+	{
+		const particle *p = &parts[i];
+		if (p->kind != P_LIGHT || p->age < 0) continue;
+		float t = p->age / p->life, w = p->a * (1 - t) * (1 - t) * (p->size > 60 ? 1.5f : p->size / 40);
+		if (w > best) { best = w; *x = p->x; *y = p->y; }
+	}
+	return best > 1 ? 1 : best;
 }

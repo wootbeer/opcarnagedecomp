@@ -33,6 +33,7 @@ void settings_defaults(void)
 	settings.fx_decals = settings.fx_shadows = settings.fx_hitflash = settings.fx_gore = settings.fx_crackle = 0;
 	settings.fx_scores = settings.fx_treads = settings.fx_lava = settings.fx_sparkles = 0;
 	settings.fx_lighting = LIGHT_OFF;
+	settings.fx_dynshadows = settings.fx_roomglow = settings.fx_relief = 0;
 	settings.fx_intensity = INTENSITY_NORMAL;
 	settings.skip_waits = 1;
 	settings.screen_filter = FILTER_OFF;
@@ -41,7 +42,7 @@ void settings_defaults(void)
 	settings.brightness = 100;
 	settings.shimmer = settings.ao = 0;
 	settings.reduce_flash = settings.reduce_motion = 0;
-	settings.more_voices = settings.stereo = settings.bass = 0;
+	settings.more_voices = settings.stereo = settings.bass = settings.variety = 0;
 	settings.impacts = IMPACTS_OFF;
 	settings.music_volume = settings.fx_volume = settings.voice_volume = 100;
 	settings.reverb = REVERB_OFF;
@@ -54,9 +55,10 @@ static struct { const char *name; int *value; } flags[] = {
 	{ "fx_damage", &settings.fx_damage }, { "rumble", &settings.rumble },
 	{ "skip", &settings.skip_waits }, { "reduce_flash", &settings.reduce_flash },
 	{ "reduce_motion", &settings.reduce_motion }, { "more_voices", &settings.more_voices },
-	{ "stereo", &settings.stereo }, { "bass", &settings.bass },
+	{ "stereo", &settings.stereo }, { "bass", &settings.bass }, { "variety", &settings.variety },
 	{ "fx_decals", &settings.fx_decals }, { "fx_shadows", &settings.fx_shadows },
 	{ "fx_hitflash", &settings.fx_hitflash }, { "fx_gore", &settings.fx_gore },
+	{ "fx_dynshadows", &settings.fx_dynshadows }, { "fx_roomglow", &settings.fx_roomglow }, { "fx_relief", &settings.fx_relief },
 	{ "fx_crackle", &settings.fx_crackle }, { "fx_scores", &settings.fx_scores }, { "fx_treads", &settings.fx_treads },
 	{ "fx_lava", &settings.fx_lava }, { "fx_sparkles", &settings.fx_sparkles }, { "shimmer", &settings.shimmer }, { "ao", &settings.ao }, { "aim16", &settings.aim16 }, { "swap_sticks", &settings.swap_sticks }, { "mouse_aim", &settings.mouse_aim } };
 #define NFLAGS (int)(sizeof flags / sizeof flags[0])

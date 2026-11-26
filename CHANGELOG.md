@@ -12,6 +12,8 @@ Unreleased
 - Electric crackle on plasma shots and the health bar
 - More effects page: Score popups, Tread marks, Lava bubbles, Sparkles on pickups (ideas from Hyper Princess Pitch). Electric crackle moved there
 - Reverb is a little gentler, and gets no low end or sub, so booms stay tight
+- Effects: Moving shadows, Lava glow, Surface relief
+- Sound variety: small pitch changes, and distance shaping the level, tone and reverb
 - Picture: Heat shimmer and Ambient occlusion (from Descent-GX, made for a 2D game)
 - Hit flash turns only the enemy that was hit white, not the walls or spawn tunnels around it, and not explosions or shots
 - Softer, steadier glow and light around the cannon's shots and muzzle; plasma shots sparkle instead of arcing; the super beam's arcs are shorter

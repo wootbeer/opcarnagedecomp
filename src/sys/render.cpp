@@ -297,6 +297,10 @@ static const char *compose_src =
 	"uniform sampler2D Occlusion;\n"   // the walls' soft shade, top row at v = 0
 	"uniform float UseAO;\n"
 	"uniform float Shimmer;\n"         // 0 off, else the time in seconds
+	"uniform sampler2D Glow;\n"        // Lava glow: bloom's blurred warm light, top at v = 0
+	"uniform float UseGlow;\n"         // 0 off, else its strength (it flickers)
+	"uniform vec3 MainLight;\n"        // Moving shadows: x, y in game pixels, strength
+	"uniform float UseRelief;\n"
 	"varying vec2 v_uv;\n"
 	"float hot(vec2 p) {\n"            // lava and fire: strong reds
 	"	vec3 c = texture2D(Game, p).rgb;\n"
@@ -342,7 +346,32 @@ static const char *compose_src =
 	"			c.rgb *= 1.0 - bg * (0.4 * o + 0.3 * s / 7.0);\n"
 	"		}\n"
 	"		vec4 L = texture2D(Lights, l);\n"
-	"		if (UseLights > 0.0) c.rgb = c.rgb * (Ambient + L.rgb * 1.6) + L.rgb * 0.05;\n"
+	"		vec3 glow = UseGlow > 0.0 ? texture2D(Glow, vec2(v_uv.x, 1.0 - v_uv.y)).rgb * UseGlow * (1.0 - 0.85 * hot(g)) : vec3(0.0);\n"   // on what's around the lava, not the lava
+	"		if (MainLight.z > 0.0) {\n"   // shadows thrown away from the strongest light
+	"			vec2 to = g * vec2(320.0, 200.0) - MainLight.xy;\n"
+	"			float d = length(to);\n"
+	"			float fall = MainLight.z * clamp(1.0 - d / 140.0, 0.0, 1.0);\n"
+	"			if (fall > 0.0 && d > 0.5) {\n"
+	"				vec2 step1 = to / d / vec2(320.0, 200.0);\n"
+	"				float o = step(0.25, texture2D(Game, g - step1 * 2.0).a) + step(0.25, texture2D(Game, g - step1 * 4.0).a)\n"
+	"					+ step(0.25, texture2D(Game, g - step1 * 6.0).a);\n"
+	"				c.rgb *= 1.0 - 0.5 * fall * bg * min(o, 2.0) * 0.5;\n"
+	"			}\n"
+	"		}\n"
+	"		vec3 lit = (UseLights > 0.0 ? L.rgb : vec3(0.0)) * 1.6 + glow;\n"
+	"		if (UseRelief > 0.0 && dot(lit, vec3(1.0)) > 0.01) {\n"   // bumps from the picture, lit from where the light is
+	"			vec2 tx = vec2(1.0 / 320.0, 0.0), ty = vec2(0.0, 1.0 / 200.0);\n"
+	"			vec3 w = vec3(0.3, 0.59, 0.11);\n"
+	"			float hx = dot(texture2D(Game, g + tx).rgb - texture2D(Game, g - tx).rgb, w);\n"
+	"			float hy = dot(texture2D(Game, g + ty).rgb - texture2D(Game, g - ty).rgb, w);\n"
+	"			vec3 n = normalize(vec3(-hx * 3.0, -hy * 3.0, 1.0));\n"
+	"			float lx = dot(texture2D(Lights, l + vec2(2.0 / 320.0, 0.0)).rgb - texture2D(Lights, l - vec2(2.0 / 320.0, 0.0)).rgb, vec3(1.0));\n"
+	"			float ly = -dot(texture2D(Lights, l + vec2(0.0, 2.0 / 200.0)).rgb - texture2D(Lights, l - vec2(0.0, 2.0 / 200.0)).rgb, vec3(1.0));\n"
+	"			vec3 ld = normalize(vec3(lx * 6.0, ly * 6.0, 0.7));\n"
+	"			lit *= 0.45 + 0.9 * max(dot(n, ld), 0.0);\n"
+	"		}\n"
+	"		if (UseLights > 0.0) c.rgb = c.rgb * Ambient + c.rgb * lit + L.rgb * 0.05;\n"
+	"		else c.rgb += c.rgb * lit;\n"
 	"		c.rgb = mix(c.rgb, vec3(1.0), 0.85 * step(0.75, c.a));\n"   // hit flash: only the sprite that was hit
 
 	"	}\n"
@@ -559,7 +588,8 @@ static int layers_on(void)
 {
 	return compose_program && sys_videomode == 0x13 && sys_playfield_on
 		&& (settings.fx_decals || settings.fx_shadows || settings.fx_lighting || settings.fx_hitflash
-			|| settings.shimmer || settings.ao || settings.fx_treads);
+			|| settings.shimmer || settings.ao || settings.fx_treads
+			|| settings.fx_dynshadows || settings.fx_roomglow || settings.fx_relief);
 }
 
 // Ambient occlusion: the room's wall rectangles (the game's collision walls),
@@ -638,6 +668,8 @@ static void update_occlusion(void)
 
 // The room's picture with the layers, into composed[wide]; the frame is in
 // tex_graphics with the sprite mask in its alpha
+static int glow_ready;   // bloom's blurred warm light was made this frame (Lava glow)
+
 static GLuint compose(int wide)
 {
 	// scorch, blood and dirt: kept, added to as they happen
@@ -688,6 +720,16 @@ static GLuint compose(int wide)
 	glUniform1f(glGetUniformLocation(p, "Shimmer"),
 		settings.shimmer ? 0.001f + (float)fmod(effects_clock(), 600.0) : 0.0f);
 	if (settings.ao) update_occlusion();
+	{
+		float lx = 0, ly = 0, strength = settings.fx_dynshadows && !settings.reduce_flash ? effects_main_light(&lx, &ly) : 0;
+		glUniform3f(glGetUniformLocation(p, "MainLight"), lx, ly, strength);
+		float flicker = 0.9f + 0.06f * sinf((float)effects_clock() * 7.3f) + 0.04f * sinf((float)effects_clock() * 17.1f);
+		glUniform1f(glGetUniformLocation(p, "UseGlow"), settings.fx_roomglow && glow_ready ? 0.9f * flicker : 0.0f);
+		glUniform1i(glGetUniformLocation(p, "Glow"), 4);
+		glUniform1f(glGetUniformLocation(p, "UseRelief"), settings.fx_relief ? 1.0f : 0.0f);
+		glActiveTexture(GL_TEXTURE4);
+		glBindTexture(GL_TEXTURE_2D, bloom_level[1].tex);
+	}
 	glActiveTexture(GL_TEXTURE3);
 	glBindTexture(GL_TEXTURE_2D, tex_occlusion);
 	glActiveTexture(GL_TEXTURE1);
@@ -784,6 +826,12 @@ void render_game(int w, int h)
 			glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 320, 192, GL_RGBA, GL_UNSIGNED_BYTE, pix_graphics);
 			glow_source = tex_wide;
 		}
+		glow_ready = 0;
+		if (settings.fx_roomglow && bloom_extract && bloom_blur)
+		{
+			make_bloom(glow_source, 320, wide ? 192 : 200);
+			glow_ready = 1;
+		}
 		source = compose(wide);
 		tw = 320; th = wide ? 192 : 200;
 	}
@@ -816,7 +864,10 @@ void render_game(int w, int h)
 	}
 
 	float strength = bloom_strength();
-	if (strength > 0 && bloom_extract && bloom_blur) make_bloom(glow_source ? glow_source : source, tw, th);
+	if (strength > 0 && bloom_extract && bloom_blur)
+	{
+		if (!(glow_source && glow_ready)) make_bloom(glow_source ? glow_source : source, tw, th);   // made already for Lava glow
+	}
 	else strength = 0;
 
 	glViewport(0, 0, w, h);

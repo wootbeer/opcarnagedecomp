@@ -56,6 +56,9 @@ struct sys_settings_t
 	int fx_decals;       // scorch, blood and dirt left on the floor, under the sprites
 	int fx_shadows;      // sprites cast shadows
 	int fx_lighting;     // LIGHT_*: shots and explosions light up the room
+	int fx_dynshadows;   // explosions and shots throw the sprites' shadows away from them
+	int fx_roomglow;     // lava and fire light the room around them
+	int fx_relief;       // light picks out the bumps of floors and walls
 	int fx_hitflash;     // enemies flash white when hit
 	int fx_gore;         // blood and gibs from flesh enemies, sparks and debris from machines
 	int fx_crackle;      // electric crackle on plasma shots and the health bar
@@ -77,6 +80,7 @@ struct sys_settings_t
 	int stereo;          // sounds come from where they happen
 	int reverb;          // REVERB_*
 	int bass;            // bass boost
+	int variety;         // each sound a touch different: pitch, and distance (level, tone, reverb)
 	int impacts;         // IMPACTS_*: booms under explosions, kicks under shots, thuds on hits, music dips
 	int music_volume;    // percent, of Volume
 	int fx_volume;

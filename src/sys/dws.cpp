@@ -12,6 +12,10 @@
 //   Stereo         each sound panned to where it happens on screen
 //   Reverb         a small room reverb on the sound effects (not the music)
 //   Bass boost     a low shelf on everything
+//   Sound variety  each sound a touch different (like the 3D sound in the
+//                  Orta port, kept simple): its pitch up to 2.5% either
+//                  way, and by how far it is from the player a little
+//                  quieter, duller and with more reverb
 //   Heavy impacts  a kick under every shot and more body on the gun, a low
 //                  boom under explosions and bombs, thuds on hits, and the
 //                  music dips for a moment on big ones. Carnage: more of all
@@ -37,6 +41,9 @@ struct voice
 	u32 started;
 	int kind;           // KIND_*
 	float left, right;  // pan gains
+	float rate, frac;   // Sound variety: playback speed, and where between samples
+	float gain, send;   //   level, and how much goes to the reverb
+	float tone, lp;     //   a gentle low pass for far sounds (1: none), its state
 };
 
 // What a voice is playing: the Music, Sound effects and Voices levels, and
@@ -324,6 +331,29 @@ static int step(voice *vc, int *sample)
 	return 0;
 }
 
+// Sound variety: the next sample at the voice's own speed, between samples
+// linearly; returns 1 if the voice ended
+static int step_var(voice *vc, float *sample)
+{
+	int a = (signed char)vc->data[vc->pos];
+	u32 next = vc->pos + 1 < vc->length ? vc->pos + 1 : vc->pos;
+	int b = (signed char)vc->data[next];
+	*sample = a + (b - a) * vc->frac;
+	vc->frac += vc->rate;
+	while (vc->frac >= 1)
+	{
+		vc->frac -= 1;
+		if (++vc->pos >= vc->length)
+		{
+			vc->pos = 0;
+			if (vc->count == 0 || --vc->count != 0) continue;  // count 0 loops
+			vc->active = 0;
+			return 1;
+		}
+	}
+	return 0;
+}
+
 // The Music, Sound effects and Voices levels, percent
 static int kind_volume(int kind)
 {
@@ -375,15 +405,27 @@ static void mix_enhanced(short *out, int n, int volume)
 
 	for (int i = 0; i < n; i++)
 	{
-		float l = 0, r = 0, gl = 0, gr = 0, music = 0;
+		float l = 0, r = 0, gl = 0, gr = 0, music = 0, send = 0;
 		int ended = 0;
 		for (int v = 0; v < NVOICES; v++)
 		{
 			voice *vc = &voices[v];
 			if (!vc->active) continue;
-			int s;
-			ended |= step(vc, &s);
-			float f = s / 128.0f * level[vc->kind];
+			float f;
+			if (vc->rate != 1)
+			{
+				ended |= step_var(vc, &f);
+				f /= 128.0f;
+			}
+			else
+			{
+				int s;
+				ended |= step(vc, &s);
+				f = s / 128.0f;
+			}
+			if (vc->tone < 1) { vc->lp += (f - vc->lp) * vc->tone; f = vc->lp; }
+			f *= level[vc->kind] * vc->gain;
+			if (vc->kind != KIND_MUSIC) send += f * (vc->left + vc->right) * 0.5f * vc->send;
 			if (vc->kind == KIND_MUSIC) music += f;
 			else if (vc->kind == KIND_GUN) { gl += f * vc->left; gr += f * vc->right; }
 			else { l += f * vc->left; r += f * vc->right; }
@@ -440,7 +482,7 @@ static void mix_enhanced(short *out, int n, int volume)
 			// 300 Hz on what goes in, so booms stay tight and the tail stays clean.
 			// Added after the bass boost, so that doesn't fill the tail up either.
 			static float hx[2], hy[2];
-			float in = (l + r + (bl + br) * 0.5f) * 0.5f * 0.12f;
+			float in = (send + (bl + br) * 0.25f) * 0.12f;
 			for (int k = 0; k < 2; k++)
 			{
 				float y = 0.81f * (hy[k] + in - hx[k]);
@@ -460,7 +502,7 @@ static void mix_enhanced(short *out, int n, int volume)
 static void mix(short *out, int n)
 {
 	int volume = settings.volume * 256 / 100;   // the Volume setting
-	if (settings.stereo || settings.reverb || settings.bass || settings.impacts) mix_enhanced(out, n, volume);
+	if (settings.stereo || settings.reverb || settings.bass || settings.impacts || settings.variety) mix_enhanced(out, n, volume);
 	else mix_default(out, n, volume);
 }
 
@@ -570,6 +612,24 @@ i16 dws_DPlay(dws_DPLAY far *dplay)
 			else if (dplay == &dplay2) vc->kind = KIND_GUN;
 			else vc->kind = KIND_FX;
 			pan_gains(vc->kind == KIND_MUSIC ? -1 : x, &vc->left, &vc->right);
+			vc->rate = 1; vc->frac = 0; vc->gain = 1; vc->send = 1; vc->tone = 1; vc->lp = 0;
+			if (settings.variety && (vc->kind == KIND_FX || vc->kind == KIND_GUN))
+			{
+				// a touch higher or lower each time, so a sound heard again and
+				// again isn't quite the same
+				noise_seed = noise_seed * 1103515245u + 12345u;
+				vc->rate = 1 + ((int)(noise_seed >> 16 & 1023) - 512) / 512.0f * 0.025f;
+				// further from the player: a little quieter, duller, more room
+				if (x >= 0)
+				{
+					float d = (float)(x - (sd[0][9] + (sd[0][2] >> 1)));
+					d = (d < 0 ? -d : d) / 240;
+					if (d > 1) d = 1;
+					vc->gain = 1 - 0.12f * d;
+					vc->send = 1 + 0.7f * d;
+					vc->tone = 1 - 0.45f * d * d;
+				}
+			}
 			vc->active = 1;
 		}
 	}

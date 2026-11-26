@@ -73,6 +73,7 @@ F10, Select (Back) on a gamepad, or MENU on the touch controls opens the setting
   - Stereo: sounds come from where they happen on screen
   - Reverb: Off, Low, Medium or High, on the sound effects
   - Bass boost
+  - Sound variety: each sound a touch different, a little higher or lower each time, and quieter, duller and with more reverb the further it is from you
   - Heavy impacts: Off, On or Carnage. A kick under every shot and more body on the gun, a low boom under explosions and bombs, thuds on hits, and the music dips on big explosions
   - All off by Default
 - Skip waits: any key, button or tap skips the logos, the intro and screen waits. On by Default
@@ -86,6 +87,9 @@ F10, Select (Back) on a gamepad, or MENU on the touch controls opens the setting
   - Gore and debris: flesh enemies bleed when hit and burst into blood and gibs when they die; machines throw sparks and metal bits. Gibs and bits leave blood and dirt where they land
   - More effects: Electric crackle, Score popups (points float up where enemies die, big flashing gold for bosses), Tread marks (tanks leave tracks, walkers footprints), Lava bubbles, Sparkles (pickups sparkle). These are from Hyper Princess Pitch
   - Electric crackle: little pixel arcs flicker around plasma shots and the super plasma beam, and along the health bar
+  - Moving shadows: explosions and shots throw the sprites' shadows away from them
+  - Lava glow: lava and fire light up the floor and things around them, flickering a little
+  - Surface relief: light picks out the bumps and edges of floors and walls
   - Lighting: Off, On or Dark. Shots, muzzle flashes and explosions light up the room. Dark makes the rooms darker so the light stands out, with a little light around the player
 - Picture:
   - Screen filter: Off, LCD, CRT, CRT curved, Scanlines or Smooth (xBR)

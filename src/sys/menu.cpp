@@ -120,6 +120,7 @@ static void build(void)
 		choice("Stereo", &settings.stereo, onoff_names, 2);
 		choice("Reverb", &settings.reverb, reverb_names, REVERB_COUNT);
 		choice("Bass boost", &settings.bass, onoff_names, 2);
+		choice("Sound variety", &settings.variety, onoff_names, 2);
 		choice("Heavy impacts", &settings.impacts, impact_names, IMPACTS_COUNT);
 		action("Back", DO_BACK);
 	}
@@ -162,6 +163,9 @@ static void build(void)
 		choice("Scorch and blood", &settings.fx_decals, onoff_names, 2);
 		choice("Shadows", &settings.fx_shadows, onoff_names, 2);
 		choice("Lighting", &settings.fx_lighting, light_names, LIGHT_COUNT);
+		choice("Moving shadows", &settings.fx_dynshadows, onoff_names, 2);
+		choice("Lava glow", &settings.fx_roomglow, onoff_names, 2);
+		choice("Surface relief", &settings.fx_relief, onoff_names, 2);
 		choice("Hit flash", &settings.fx_hitflash, onoff_names, 2);
 		choice("Gore and debris", &settings.fx_gore, onoff_names, 2);
 		action("More effects", DO_MORE);
@@ -273,6 +277,7 @@ static void activate(item *it)
 		settings.fx_muzzle = settings.fx_sparks = settings.fx_explosions = settings.fx_shake =
 			settings.fx_damage = settings.rumble = settings.fx_decals = settings.fx_shadows =
 			settings.fx_lighting = settings.fx_hitflash = settings.fx_gore = settings.fx_crackle =
+			settings.fx_dynshadows = settings.fx_roomglow = settings.fx_relief =
 			settings.fx_scores = settings.fx_treads = settings.fx_lava = settings.fx_sparkles = it->action == DO_ALL_ON;
 		changed = 1;
 		settings_save();
