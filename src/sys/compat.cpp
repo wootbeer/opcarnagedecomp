@@ -123,3 +123,39 @@ int sys_skip_active(void)
 	}
 	return skip_used && now - skip_used < 5000000;
 }
+
+// ---- Level select ----------------------------------------------------------
+// On the password screen Up and Down step through the levels and fill in the
+// password; Enter starts it as if it had been typed.
+
+void sys_level_select(char *letters, i16 *xpos)
+{
+	static int level = -1;
+	if (!settings.level_select) return;
+	int levels = 0;
+	while (levels < 50 && password[levels][0] != 0 && password[levels][0] != ' ') levels++;
+	if (levels == 0) return;
+	int step = 0;
+	if (keybstatus[200] == 1 || keybstatus[72] == 1) step = -1;
+	if (keybstatus[208] == 1 || keybstatus[80] == 1) step = 1;
+	keybstatus[200] = keybstatus[72] = keybstatus[208] = keybstatus[80] = 0;
+	if (step)
+	{
+		level = level < 0 ? (step > 0 ? 0 : levels - 1) : (level + step + levels) % levels;
+		int n = 0;
+		for (int i = 0; i < 10; i++)
+		{
+			letters[i] = password[level][i];
+			if (letters[i] != ' ') n = i + 1;
+		}
+		*xpos = n > 9 ? 9 : n;
+	}
+	char line[32];
+	if (level >= 0)
+	{
+		snprintf(line, sizeof line, "LEVEL %d  STAGE %d ROOM %d@", level + 1, password2room[level][0], password2room[level][1]);
+		menutext(line, 160 - (i16)(strlen(line) - 1) * 6, 130);
+	}
+	snprintf(line, sizeof line, "UP OR DOWN PICKS A LEVEL@");
+	menutext(line, 160 - (i16)(strlen(line) - 1) * 6, 170);
+}

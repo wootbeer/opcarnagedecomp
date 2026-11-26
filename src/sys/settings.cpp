@@ -36,6 +36,7 @@ void settings_defaults(void)
 	settings.fx_dynshadows = settings.fx_roomglow = settings.fx_relief = 0;
 	settings.fx_intensity = INTENSITY_NORMAL;
 	settings.skip_waits = 1;
+	settings.level_select = 1;
 	settings.screen_filter = FILTER_OFF;
 	settings.bloom = BLOOM_OFF;
 	settings.color = COLOR_DEFAULT;
@@ -53,7 +54,7 @@ static struct { const char *name; int *value; } flags[] = {
 	{ "fx_muzzle", &settings.fx_muzzle }, { "fx_sparks", &settings.fx_sparks },
 	{ "fx_explosions", &settings.fx_explosions }, { "fx_shake", &settings.fx_shake },
 	{ "fx_damage", &settings.fx_damage }, { "rumble", &settings.rumble },
-	{ "skip", &settings.skip_waits }, { "reduce_flash", &settings.reduce_flash },
+	{ "skip", &settings.skip_waits }, { "level_select", &settings.level_select }, { "reduce_flash", &settings.reduce_flash },
 	{ "reduce_motion", &settings.reduce_motion }, { "more_voices", &settings.more_voices },
 	{ "stereo", &settings.stereo }, { "bass", &settings.bass }, { "variety", &settings.variety },
 	{ "fx_decals", &settings.fx_decals }, { "fx_shadows", &settings.fx_shadows },

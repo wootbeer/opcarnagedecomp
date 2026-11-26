@@ -207,6 +207,7 @@ static int menu_key_for(SDL_Scancode s)
 // CARNAGE_QUIT    ms   exit
 // CARNAGE_WINDOW  "WxH" window size
 // CARNAGE_AIM     "from to dx dy fire" aim like the mouse between two times
+// CARNAGE_PAD     "ms:buttons ..." gamepad buttons (hex PAD_BIT mask) from each time on
 
 static void save_bmp(const char *name, const uint32_t *argb, int w, int h)
 {
@@ -482,6 +483,14 @@ int main(int argc, char *argv[])
 		sys_pad p;
 		static unsigned last_buttons;
 		read_pad(&p);
+		int test_pad = 0;
+		if (const char *tp = getenv("CARNAGE_PAD"))
+		{
+			// for testing: "ms:buttons(hex) ..." pad buttons held from each time on
+			Uint32 now = SDL_GetTicks() - start;
+			unsigned ms, bits; int n = 0;
+			while (sscanf(tp, " %u:%x%n", &ms, &bits, &n) == 2 && ms <= now) { p.buttons = bits; test_pad = 1; tp += n; }
+		}
 		if (menu_is_open())
 		{
 			menu_pad(p.buttons, p.lx, p.ly);
@@ -492,7 +501,7 @@ int main(int argc, char *argv[])
 			menu_pad(0, 0, 0);   // before opening: the menu then ignores the Select still held
 			if ((p.buttons & ~last_buttons) & PAD_BIT(PAD_SELECT)) set_menu(1);
 			else if (p.buttons & ~last_buttons) sys_skip_press();
-			sys_pad_update(pad ? &p : NULL, 0);
+			sys_pad_update(pad || test_pad ? &p : NULL, 0);
 		}
 		last_buttons = p.buttons;   // also while the menu is open, so the button that closed it doesn't open it again
 		mouse_aim(w, h, mouse_scale);

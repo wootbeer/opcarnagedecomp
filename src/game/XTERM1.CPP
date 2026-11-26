@@ -1408,11 +1408,13 @@ char maingame(void)
 					flipscreen();
 					keybstatus[21] = keybstatus[36] = keybstatus[44] = keybstatus[49] = 0;
 					exitmain = 3;
+					sys_game_paused(2);  // PORT
 					do
 					{
 						if (keybstatus[21] | keybstatus[36] | keybstatus[44] == 1) exitmain = 2;
 						else if (keybstatus[49] == 1) exitmain = 0;
 					} while (exitmain == 3);
+					sys_game_paused(0);  // PORT
 					loadfile("graphics\\extra3.res", spritebuffer + extraanimoffset, 7780);
 					copybackground();
 				}

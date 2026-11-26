@@ -1491,6 +1491,7 @@ void entername(char far *buffer, i16 bufferx, char whatfor)
 		menutext(buffer, bufferx, 80);
 		menutext(letterstring, 100, 100);
 		setsprite(linegraphic, 49, 114, 200, 0);
+		if (whatfor == 0) sys_level_select(letterstring, &xpos);  // PORT: Level select
 
 		flipscreen();
 

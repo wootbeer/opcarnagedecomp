@@ -142,6 +142,9 @@ clearhud:
         # tell the shell when letters are wanted, so Android can show its keyboard
         s = patch(s, '\tloadfile("graphics\\\\line.res", linegraphic, 448);\n',
                   '\tloadfile("graphics\\\\line.res", linegraphic, 448);\n\tsys_text_input(1);  // PORT: the shell can show a keyboard\n', name)
+        # Level select: Up and Down fill in each level's password
+        s = patch(s, '\t\tsetsprite(linegraphic, 49, 114, 200, 0);\n\n\t\tflipscreen();\n',
+                  '\t\tsetsprite(linegraphic, 49, 114, 200, 0);\n\t\tif (whatfor == 0) sys_level_select(letterstring, &xpos);  // PORT: Level select\n\n\t\tflipscreen();\n', name)
         s = patch(s, '\t} while (letter != 13 && letter != 27);\n\tkeybstatus[28] = keybstatus[1] = 0;\n',
                   '\t} while (letter != 13 && letter != 27);\n\tsys_text_input(0);  // PORT\n\tkeybstatus[28] = keybstatus[1] = 0;\n', name)
     # Controls: twin-stick (and mouse) aim, in 8 or 16 directions
@@ -167,6 +170,12 @@ clearhud:
     if name == 'XTERM1.CPP':
         s = patch(s, '\t\t\t\t\tdo ; while (keybstatus[25] == 0 && keybstatus[1] == 0);\n',
                   '\t\t\t\t\tsys_game_paused(1);  // PORT\n\t\t\t\t\tdo ; while (keybstatus[25] == 0 && keybstatus[1] == 0);\n\t\t\t\t\tsys_game_paused(0);  // PORT\n', name)
+    # the abort question (Esc in a room): the shell answers it from the pad
+    if name == 'XTERM1.CPP':
+        s = patch(s, '\t\t\t\t\texitmain = 3;\n\t\t\t\t\tdo\n',
+                  '\t\t\t\t\texitmain = 3;\n\t\t\t\t\tsys_game_paused(2);  // PORT\n\t\t\t\t\tdo\n', name)
+        s = patch(s, '\t\t\t\t\t} while (exitmain == 3);\n',
+                  '\t\t\t\t\t} while (exitmain == 3);\n\t\t\t\t\tsys_game_paused(0);  // PORT\n', name)
     # Layers: scorch and blood belong to one room
     if name == 'XTERM1.CPP':
         s = patch(s, 'int roomsetup(int room, int fadeoutflag, int newy, int doorx, int doory, int doorr)\n{\n',

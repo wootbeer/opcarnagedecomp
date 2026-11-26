@@ -58,7 +58,7 @@ Gamepad:
 | Back / Select | Settings |
 | Left stick click | Pause |
 
-In the game's menus and screens A and Start confirm (Enter, and Yes) and B goes back (Esc, and No), whatever the remap says. On the pause screen A, B and Start resume.  
+In the game's menus and screens A and Start confirm (Enter, and Yes) and B goes back (Esc, and No), whatever the remap says. On the pause screen A, B and Start resume. When the game asks to quit, A is Yes and B or Start is No.  
 The buttons can be changed for play in Controls, Remap Gamepad.
 
 Settings
@@ -77,6 +77,7 @@ F10, Select (Back) on a gamepad, or MENU on the touch controls opens the setting
   - Heavy impacts: Off, On or Carnage. A kick under every shot and more body on the gun, a low boom under explosions and bombs, thuds on hits, and the music dips on big explosions
   - All off by Default
 - Skip waits: any key, button or tap skips the logos, the intro and screen waits. On by Default
+- Level select: Up and Down pick a level on the password screen, then Enter starts it. On by Default
 - Touch controls: Auto, Always or Off. Off leaves just the MENU button (Android)
 - Touch size and opacity (Android)
 - Effects: muzzle flash, sparks, explosions (smoke, shockwave rings and glow), screen shake, damage flash and rumble. All off by Default

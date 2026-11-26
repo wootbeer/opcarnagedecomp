@@ -88,6 +88,7 @@ static void build(void)
 		choice("Full screen", &settings.fullscreen, onoff_names, 2);
 #endif
 		choice("Skip waits", &settings.skip_waits, onoff_names, 2);
+		choice("Level select", &settings.level_select, onoff_names, 2);
 #ifdef __ANDROID__
 		choice("Touch controls", &settings.touch_mode, touch_names, TOUCH_COUNT);
 		number("Touch size", &settings.touch_size, 50, 10, 16);

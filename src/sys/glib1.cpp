@@ -23,6 +23,9 @@ static int flash_index[4], flash_frames[4];
 void sys_hit_flash(int index)
 {
 	if (!settings.fx_hitflash) return;
+	// the round cannons set into walls carry a piece of the wall in their
+	// sprite; only the ones riding on a tank (the sprite before them) flash
+	if (sd[index][1] == 15 && !(index > 0 && sd[index - 1][1] == 16)) return;
 	int slot = 0;
 	for (int i = 0; i < 4; i++)
 	{

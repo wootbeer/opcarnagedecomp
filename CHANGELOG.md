@@ -4,6 +4,9 @@ Changelog
 Unreleased
 ----------
 - Settings menu and renderer shared by PC and Android, on OpenGL
+- Level select: Up and Down pick a level on the password screen, no codes to remember
+- Gamepad: fixed getting stuck on the pause screen. When the game asks to quit, A is Yes and B or Start is No
+- Hit flash: the round cannons set into the walls no longer flash the wall
 - Effects: muzzle flash, sparks, explosions (smoke, shockwave rings and glow), screen shake, damage flash and rumble. All off by Default
 - Skip waits: any key, button or tap skips the logos, the intro and screen waits, one screen at a time
 - Picture settings: screen filters (LCD, CRT, CRT curved, Scanlines, Smooth), bloom, color looks including one for each sector, brightness

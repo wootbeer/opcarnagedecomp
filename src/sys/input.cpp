@@ -89,13 +89,27 @@ void sys_pad_update(const sys_pad *pad, unsigned touch)
 		if (settings.swap_sticks) { mx = pad->rx; my = pad->ry; ax = pad->lx; ay = pad->ly; }
 		if (pad->lt > 0.5f) b |= PAD_BIT(PAD_L2);
 		if (pad->rt > 0.5f) b |= PAD_BIT(PAD_R2);
-		if (game_paused)
+		// a button held when the game changes state (pause, the abort question)
+		// does nothing more until it's let go, so it doesn't carry over
+		static int last_state = -1;
+		static unsigned stale;
+		int state = game_paused ? game_paused : sys_playfield_on ? 3 : 4;
+		if (state != last_state) { stale = b; last_state = state; }
+		stale &= b;
+		b &= ~stale;
+		if (game_paused == 1)
 		{
-			// the pause screen: A, B and Start resume (P), as Esc there would
-			// go on to quit the game
+			// the pause screen: A, B, Start and Pause resume (P); Esc there
+			// would go on to quit the game
 			if (b & (PAD_BIT(PAD_A) | PAD_BIT(PAD_B) | PAD_BIT(PAD_START))) want[0x19] = 1;
 			for (int i = 0; i < PAD_NREMAP; i++)
 				if ((b & PAD_BIT(i)) && settings.map[i] == ACT_PAUSE) want[0x19] = 1;
+		}
+		else if (game_paused == 2)
+		{
+			// "abort game, are you sure?": A yes, B and Start no
+			if (b & PAD_BIT(PAD_A)) want[0x15] = 1;
+			if (b & (PAD_BIT(PAD_B) | PAD_BIT(PAD_START))) want[0x31] = 1;
 		}
 		else if (sys_playfield_on)
 		{
@@ -123,13 +137,25 @@ void sys_pad_update(const sys_pad *pad, unsigned touch)
 		else pad_aim = -1;
 	}
 	else pad_aim = -1;
+	// the touch controls on the pause screen and the abort question
+	if (game_paused == 1 && (act & (ACT_BIT(ACT_FIRE) | ACT_BIT(ACT_ESC))))
+	{
+		want[0x19] = 1;
+		act &= ~(ACT_BIT(ACT_FIRE) | ACT_BIT(ACT_ESC));
+	}
+	if (game_paused == 2)
+	{
+		if (act & ACT_BIT(ACT_FIRE)) want[0x15] = 1;
+		if (act & ACT_BIT(ACT_ESC)) want[0x31] = 1;
+		act &= ~(ACT_BIT(ACT_FIRE) | ACT_BIT(ACT_ESC));
+	}
 	// the configured movement keys, plus the E0 arrow keys the menus read
 	if (act & SYS_MOVE_UP) want[keyup] = want[200] = 1;
 	if (act & SYS_MOVE_DOWN) want[keydown] = want[208] = 1;
 	if (act & SYS_MOVE_LEFT) want[keyleft] = want[203] = 1;
 	if (act & SYS_MOVE_RIGHT) want[keyright] = want[205] = 1;
 	if (act & ACT_BIT(ACT_FIRE)) want[keyfire] = want[0x1C] = want[0x15] = 1;
-	if (act & ACT_BIT(ACT_ESC)) want[0x01] = want[0x31] = 1;
+	if (act & ACT_BIT(ACT_ESC)) want[0x01] = 1;
 	if (act & ACT_BIT(ACT_BOMB)) want[0x39] = 1;
 	if (act & ACT_BIT(ACT_WEAPON)) want[0x2A] = 1;
 	if (act & ACT_BIT(ACT_PAUSE)) want[0x19] = 1;

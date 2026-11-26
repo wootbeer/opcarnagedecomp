@@ -104,7 +104,8 @@ int sys_shot_dir(int shootrotation);
 // marked to flash white (glib1.cpp)
 void sys_hit_flash(int index);
 
-// The game's pause screen is up (it waits for P or Esc)
+// The game is waiting on its pause screen (1, for P or Esc) or on the abort
+// question in a room (2, for Y or N); 0 when it's playing again
 void sys_game_paused(int on);
 
 // Widescreen: on while the game shows its rooms with the status line at the
@@ -115,5 +116,7 @@ void sys_playfield(int on);
 // Set while the game wants letters typed (password, high-score name), so the
 // shell can show an on-screen keyboard.
 void sys_text_input(int on);
+// Level select: on the password screen Up and Down fill in each level's password
+void sys_level_select(char *letters, i16 *xpos);
 
 #endif
