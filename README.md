@@ -77,6 +77,9 @@ F10, Start on a gamepad, or MENU on the touch controls opens the settings. The g
 - Touch controls: Auto, Always or Off. Off leaves just the MENU button (Android)
 - Touch size and opacity (Android)
 - Effects: muzzle flash, sparks, explosions (smoke, shockwave rings and glow), screen shake, damage flash and rumble. All off by Default
+  - Scorch and blood: explosions, blood and hits leave scorch marks, blood and dirt on the floor, under the sprites. They stay until you leave the room
+  - Shadows: sprites cast a shadow on the floor and walls
+  - Lighting: Off, On or Dark. Shots, muzzle flashes and explosions light up the room. Dark makes the rooms darker so the light stands out, with a little light around the player
 - Picture:
   - Screen filter: Off, LCD, CRT, CRT curved, Scanlines or Smooth (xBR)
   - Bloom: a glow around lava, fire and other bright warm colours. Off, Low, Medium, High or Very high

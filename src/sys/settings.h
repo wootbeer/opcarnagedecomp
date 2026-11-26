@@ -19,6 +19,7 @@ enum
 enum { ACT_NONE, ACT_FIRE, ACT_ESC, ACT_BOMB, ACT_WEAPON, ACT_PAUSE, ACT_COUNT };
 
 enum { DISPLAY_DEFAULT, DISPLAY_STRETCH, DISPLAY_INTEGER, DISPLAY_COUNT };
+enum { LIGHT_OFF, LIGHT_ON, LIGHT_DARK, LIGHT_COUNT };
 enum { IMPACTS_OFF, IMPACTS_ON, IMPACTS_BRUTAL, IMPACTS_COUNT };
 enum { REVERB_OFF, REVERB_LOW, REVERB_MEDIUM, REVERB_HIGH, REVERB_COUNT };
 enum { WIDE_OFF, WIDE_16_9, WIDE_FULL, WIDE_COUNT };
@@ -44,6 +45,9 @@ struct sys_settings_t
 	int fx_shake;        // screen shake
 	int fx_damage;       // red flash when hurt
 	int rumble;          // gamepad / phone rumble
+	int fx_decals;       // scorch, blood and dirt left on the floor, under the sprites
+	int fx_shadows;      // sprites cast shadows
+	int fx_lighting;     // LIGHT_*: shots and explosions light up the room
 	int skip_waits;      // any key skips logos and screen waits
 	// Picture
 	int screen_filter;   // FILTER_*

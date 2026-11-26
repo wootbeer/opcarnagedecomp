@@ -144,6 +144,10 @@ clearhud:
                   '\tloadfile("graphics\\\\line.res", linegraphic, 448);\n\tsys_text_input(1);  // PORT: the shell can show a keyboard\n', name)
         s = patch(s, '\t} while (letter != 13 && letter != 27);\n\tkeybstatus[28] = keybstatus[1] = 0;\n',
                   '\t} while (letter != 13 && letter != 27);\n\tsys_text_input(0);  // PORT\n\tkeybstatus[28] = keybstatus[1] = 0;\n', name)
+    # Layers: scorch and blood belong to one room
+    if name == 'XTERM1.CPP':
+        s = patch(s, 'int roomsetup(int room, int fadeoutflag, int newy, int doorx, int doory, int doorr)\n{\n',
+                  'int roomsetup(int room, int fadeoutflag, int newy, int doorx, int doory, int doorr)\n{\n\tsys_event(SYS_EV_ROOM, 0, 0, room);  // PORT: layers\n', name)
     # Widescreen: the shell needs to know when the rooms are showing
     if name == 'XTERM1.CPP':
         s = patch(s, 'void statusline(void)\n{\n\tstatic char healthbarcount = 0, lifeanimcount = 0, bombanimcount = 0, counter = 0, flag = 0;\n',

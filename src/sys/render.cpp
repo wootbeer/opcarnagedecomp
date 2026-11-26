@@ -9,6 +9,12 @@
 // 192-199) is drawn over its bottom edge in three parts: weapon and ammo on
 // the left, health in the middle, the power-up on the right.
 //
+// Layers (the Effects page: Scorch and blood, Shadows, Lighting): in the
+// rooms the picture is first put together at 320x200 from the game's frame,
+// which pixels are sprites (sys_vram_mask), a kept layer of scorch, blood and
+// dirt (under the sprites only), the sprites' shadows, and this frame's
+// lights. The filters and bloom then work on that, as on the game's frame.
+//
 // Bloom follows the snprecomp port: what glows is picked by colour (bright,
 // strongly coloured: lava, fire, energy), blurred at two sizes and added
 // around it, more at its edges than over it. Here only colours with red in
@@ -271,6 +277,46 @@ static const char *hud_src =
 	"	gl_FragColor = vec4(c.rgb * Tint.rgb, c.a * Tint.a);\n"
 	"}\n";
 
+// Layers: put the room's picture together. Texture rows: the game's frame has
+// the top at v = 0, the layers drawn with draw2d have it at v = 1.
+static const char *compose_src =
+	"uniform sampler2D Game;\n"     // alpha: 1 where a sprite is
+	"uniform sampler2D Decals;\n"   // premultiplied
+	"uniform sampler2D Lights;\n"
+	"uniform float Rows;\n"         // how much of the frame: 1, or 0.96 without the status line
+	"uniform float UseDecals;\n"
+	"uniform float UseShadows;\n"
+	"uniform float UseLights;\n"
+	"uniform float Ambient;\n"
+	"varying vec2 v_uv;\n"
+	"float glowing(vec3 c) {\n"     // fire and explosions don't cast shadows
+	"	float hi = max(c.r, max(c.g, c.b));\n"
+	"	float lo = min(c.r, min(c.g, c.b));\n"
+	"	return smoothstep(0.55, 0.85, hi) * smoothstep(0.4, 0.7, (hi - lo) / max(hi, 1e-3)) * step(c.b, c.r);\n"
+	"}\n"
+	"void main() {\n"
+	"	float gy = (1.0 - v_uv.y) * Rows;\n"
+	"	vec2 g = vec2(v_uv.x, gy);\n"
+	"	vec4 c = texture2D(Game, g);\n"
+	"	if (gy < 0.96) {\n"             // the playfield, not the status line
+	"		float bg = 1.0 - c.a;\n"
+	"		vec2 l = vec2(v_uv.x, 1.0 - gy);\n"
+	"		if (UseDecals > 0.0) {\n"
+	"			vec4 d = texture2D(Decals, l);\n"
+	"			c.rgb = c.rgb * (1.0 - d.a * bg) + d.rgb * bg;\n"
+	"		}\n"
+	"		if (UseShadows > 0.0) {\n"   // light from the top left
+	"			vec4 s = texture2D(Game, g - vec2(2.0 / 320.0, 3.0 / 200.0));\n"
+	"			c.rgb *= 1.0 - 0.42 * s.a * bg * (1.0 - glowing(s.rgb));\n"
+	"		}\n"
+	"		if (UseLights > 0.0) {\n"
+	"			vec3 L = texture2D(Lights, l).rgb;\n"
+	"			c.rgb = c.rgb * (Ambient + L * 1.6) + L * 0.05;\n"
+	"		}\n"
+	"	}\n"
+	"	gl_FragColor = vec4(min(c.rgb, vec3(1.0)), 1.0);\n"
+	"}\n";
+
 // ---- textures and bloom targets ---------------------------------------------------
 
 static GLuint tex_graphics, tex_text, tex_wide, tex_hud;
@@ -281,6 +327,9 @@ static GLint hud_tint, hud_area;
 
 struct target { GLuint tex, fbo; int w, h; };
 static target bloom_level[2], bloom_temp[2];
+static target layer_decals, layer_lights, composed[2];   // composed: 320x200, and 320x192 for Widescreen
+static GLuint compose_program;
+static int decals_clear;
 static GLuint bloom_extract, bloom_copy, bloom_blur;
 static GLint be_source, be_step, bb_step;
 
@@ -326,6 +375,12 @@ void render_setup(void)
 	bloom_temp[0] = make_target(320, 200);
 	bloom_level[1] = make_target(160, 100);
 	bloom_temp[1] = make_target(160, 100);
+	layer_decals = make_target(320, 200);
+	layer_lights = make_target(320, 200);
+	composed[0] = make_target(320, 200);
+	composed[1] = make_target(320, 192);
+	compose_program = link(compose_src);
+	decals_clear = 1;
 	bloom_extract = link(bloom_extract_src);
 	bloom_copy = link(bloom_copy_src);
 	bloom_blur = link(bloom_blur_src);
@@ -462,6 +517,70 @@ void render_rect(int w, int h, int *x, int *y, int *vw, int *vh)
 	*y = (h - *vh) / 2;
 }
 
+// ---- Layers ------------------------------------------------------------------------
+
+static int layers_on(void)
+{
+	return compose_program && sys_videomode == 0x13 && sys_playfield_on
+		&& (settings.fx_decals || settings.fx_shadows || settings.fx_lighting);
+}
+
+// The room's picture with the layers, into composed[wide]; the frame is in
+// tex_graphics with the sprite mask in its alpha
+static GLuint compose(int wide)
+{
+	// scorch, blood and dirt: kept, added to as they happen
+	glBindFramebuffer(GL_FRAMEBUFFER, layer_decals.fbo);
+	if (effects_room_changed() || decals_clear || !settings.fx_decals)
+	{
+		glViewport(0, 0, 320, 200);
+		glClearColor(0, 0, 0, 0);
+		glClear(GL_COLOR_BUFFER_BIT);
+		decals_clear = 0;
+	}
+	draw2d_begin(320, 200);
+	glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+	effects_draw_decals();
+	draw2d_end();
+
+	// this frame's lights
+	glBindFramebuffer(GL_FRAMEBUFFER, layer_lights.fbo);
+	glViewport(0, 0, 320, 200);
+	glClearColor(0, 0, 0, 1);
+	glClear(GL_COLOR_BUFFER_BIT);
+	if (settings.fx_lighting)
+	{
+		draw2d_begin(320, 200);
+		draw2d_additive(1);
+		effects_draw_lights();
+		draw2d_end();
+	}
+
+	const target &to = composed[wide ? 1 : 0];
+	glBindFramebuffer(GL_FRAMEBUFFER, to.fbo);
+	glViewport(0, 0, to.w, to.h);
+	glDisable(GL_BLEND);
+	GLuint p = compose_program;
+	glUseProgram(p);
+	glUniform1i(glGetUniformLocation(p, "Game"), 0);
+	glUniform1i(glGetUniformLocation(p, "Decals"), 1);
+	glUniform1i(glGetUniformLocation(p, "Lights"), 2);
+	glUniform1f(glGetUniformLocation(p, "Rows"), wide ? 0.96f : 1.0f);
+	glUniform1f(glGetUniformLocation(p, "UseDecals"), settings.fx_decals ? 1.0f : 0.0f);
+	glUniform1f(glGetUniformLocation(p, "UseShadows"), settings.fx_shadows ? 1.0f : 0.0f);
+	glUniform1f(glGetUniformLocation(p, "UseLights"), settings.fx_lighting ? 1.0f : 0.0f);
+	glUniform1f(glGetUniformLocation(p, "Ambient"), settings.fx_lighting == LIGHT_DARK ? 0.72f : 1.0f);
+	glActiveTexture(GL_TEXTURE1);
+	glBindTexture(GL_TEXTURE_2D, layer_decals.tex);
+	glActiveTexture(GL_TEXTURE2);
+	glBindTexture(GL_TEXTURE_2D, layer_lights.tex);
+	glActiveTexture(GL_TEXTURE0);
+	glBindTexture(GL_TEXTURE_2D, tex_graphics);
+	draw_quad();
+	glBindFramebuffer(GL_FRAMEBUFFER, 0);
+	return to.tex;
+}
+
 // The status line in Widescreen, over the bottom of the playfield
 static void draw_hud(int w, int h, int x, int vw)
 {
@@ -518,7 +637,19 @@ void render_game(int w, int h)
 	GLuint source;
 	glActiveTexture(GL_TEXTURE0);
 	int wide = widescreen_now(w, h);
-	if (sys_videomode == 0x13)
+	if (!sys_playfield_on) decals_clear = 1;   // scorch and blood stay in their room
+	if (layers_on())
+	{
+		sys_draw_graphics(pix_graphics, 320, SYS_RGBA);
+		for (int i = 0; i < 64000; i++)
+			if (!sys_vram_mask[i]) pix_graphics[i] &= 0x00FFFFFF;   // alpha: the sprites
+		glActiveTexture(GL_TEXTURE0);
+		glBindTexture(GL_TEXTURE_2D, tex_graphics);
+		glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 320, 200, GL_RGBA, GL_UNSIGNED_BYTE, pix_graphics);
+		source = compose(wide);
+		tw = 320; th = wide ? 192 : 200;
+	}
+	else if (sys_videomode == 0x13)
 	{
 		sys_draw_graphics(pix_graphics, 320, SYS_RGBA);
 		if (wide)

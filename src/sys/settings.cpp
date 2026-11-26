@@ -27,6 +27,8 @@ void settings_defaults(void)
 	for (int i = 0; i < PAD_NREMAP; i++) settings.map[i] = default_map[i];
 	settings.fx_muzzle = settings.fx_sparks = settings.fx_explosions = 0;
 	settings.fx_shake = settings.fx_damage = settings.rumble = 0;
+	settings.fx_decals = settings.fx_shadows = 0;
+	settings.fx_lighting = LIGHT_OFF;
 	settings.skip_waits = 1;
 	settings.screen_filter = FILTER_OFF;
 	settings.bloom = BLOOM_OFF;
@@ -46,7 +48,8 @@ static struct { const char *name; int *value; } flags[] = {
 	{ "fx_damage", &settings.fx_damage }, { "rumble", &settings.rumble },
 	{ "skip", &settings.skip_waits }, { "reduce_flash", &settings.reduce_flash },
 	{ "reduce_motion", &settings.reduce_motion }, { "more_voices", &settings.more_voices },
-	{ "stereo", &settings.stereo }, { "bass", &settings.bass } };
+	{ "stereo", &settings.stereo }, { "bass", &settings.bass },
+	{ "fx_decals", &settings.fx_decals }, { "fx_shadows", &settings.fx_shadows } };
 #define NFLAGS (int)(sizeof flags / sizeof flags[0])
 
 static void path(char *out, size_t size)
@@ -86,6 +89,7 @@ void settings_load(void)
 		else if (!strcmp(key, "brightness")) settings.brightness = v;
 		else if (!strcmp(key, "reverb")) settings.reverb = v;
 		else if (!strcmp(key, "impacts")) settings.impacts = v;
+		else if (!strcmp(key, "fx_lighting")) settings.fx_lighting = v;
 		else if (!strcmp(key, "music_volume")) settings.music_volume = v;
 		else if (!strcmp(key, "fx_volume")) settings.fx_volume = v;
 		else if (!strcmp(key, "voice_volume")) settings.voice_volume = v;
@@ -113,6 +117,7 @@ void settings_load(void)
 	clamp(&settings.brightness, 50, 150);
 	clamp(&settings.reverb, 0, REVERB_COUNT - 1);
 	clamp(&settings.impacts, 0, IMPACTS_COUNT - 1);
+	clamp(&settings.fx_lighting, 0, LIGHT_COUNT - 1);
 	clamp(&settings.music_volume, 0, 100);
 	clamp(&settings.fx_volume, 0, 100);
 	clamp(&settings.voice_volume, 0, 100);
@@ -132,7 +137,7 @@ void settings_save(void)
 	for (int i = 0; i < NFLAGS; i++) fprintf(f, "%s=%d\n", flags[i].name, *flags[i].value);
 	fprintf(f, "screen_filter=%d\nbloom=%d\ncolor=%d\nbrightness=%d\nreverb=%d\nimpacts=%d\n",
 		settings.screen_filter, settings.bloom, settings.color, settings.brightness, settings.reverb, settings.impacts);
-	fprintf(f, "music_volume=%d\nfx_volume=%d\nvoice_volume=%d\n",
-		settings.music_volume, settings.fx_volume, settings.voice_volume);
+	fprintf(f, "music_volume=%d\nfx_volume=%d\nvoice_volume=%d\nfx_lighting=%d\n",
+		settings.music_volume, settings.fx_volume, settings.voice_volume, settings.fx_lighting);
 	fclose(f);
 }

@@ -11,6 +11,9 @@ u16 screen2seg = 0;
 
 unsigned char sys_pages[64000 + 65536];
 
+// PORT: which frame page pixels are sprites, not background (see sys_vram_mask)
+static unsigned char page1_mask[65536];
+
 // 64 KB segment window helpers
 static unsigned char *page1(void) { return sys_pages; }
 static unsigned char *page2(void) { return sys_pages + 64000; }
@@ -38,6 +41,7 @@ i16 screensetup(void)
 void clearscreen(void)
 {
 	sys_playfield(0);  // PORT: Widescreen
+	memset(page1_mask, 0, sizeof page1_mask);
 	memset(page1(), 0, 64000);
 }
 
@@ -51,12 +55,14 @@ void clearbkg(void)
 void copybackground(void)
 {
 	memcpy(page1(), page2(), 64000);
+	memset(page1_mask, 0, sizeof page1_mask);  // PORT: layers
 }
 
 // lines 156-187: frame page -> video memory
 void flipscreen(void)
 {
 	memcpy(sys_vram, page1(), 64000);
+	memcpy(sys_vram_mask, page1_mask, 64000);  // PORT: layers
 }
 
 // The inner loop shared by setsprite, videosprite and bkgsprite:
@@ -67,13 +73,14 @@ static void blit(unsigned char *seg, u16 di, const unsigned char *si, u16 skip, 
 	unsigned char width2, unsigned char height2)
 {
 	unsigned char dh = height2;
+	unsigned char *mask = seg == page1() ? page1_mask : NULL;  // PORT: layers
 	do
 	{
 		u16 cx = width2;
 		do
 		{
 			unsigned char al = *si++;
-			if (al) seg[di] = al;
+			if (al) { seg[di] = al; if (mask) mask[di] = 1; }
 			di++;
 		} while (--cx != 0);
 		di += skip;
@@ -239,7 +246,7 @@ void erasesprite(i16 x, i16 y, unsigned char width, unsigned char height, i16 ym
 		do
 		{
 			u16 cx = width2;
-			while (cx--) { dst[di] = src[di]; di++; }
+			while (cx--) { dst[di] = src[di]; page1_mask[di] = 0; di++; }
 			di += bx;
 		} while (--dh != 0);
 	}
@@ -287,6 +294,7 @@ void setpshot(i16 x, i16 y)
 
 	if (x < 0 || x >= 318 || y < 0 || y >= 191) return;
 	u16 di = y * 320 + x;
+	page1_mask[di] = page1_mask[(u16)(di + 1)] = page1_mask[(u16)(di + 320)] = page1_mask[(u16)(di + 321)] = 1;  // PORT: layers
 	if (count != 0)
 	{
 		s[di] = 0x04; s[(u16)(di + 1)] = 0x0E;
@@ -310,6 +318,7 @@ void erasepshot(i16 x, i16 y)
 
 	if (x < 0 || x >= 318 || y < 0 || y >= 191) return;
 	u16 di = y * 320 + x;
+	page1_mask[di] = page1_mask[(u16)(di + 1)] = page1_mask[(u16)(di + 320)] = page1_mask[(u16)(di + 321)] = 0;  // PORT: layers
 	d[di] = s[di]; d[(u16)(di + 1)] = s[(u16)(di + 1)];
 	di += 320;
 	d[di] = s[di]; d[(u16)(di + 1)] = s[(u16)(di + 1)];

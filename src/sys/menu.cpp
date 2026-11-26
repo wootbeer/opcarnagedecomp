@@ -30,6 +30,7 @@ static int nitems;
 
 static const char *const display_names[] = { "Default", "Stretch", "Integer" };
 static const char *const wide_names[] = { "Off", "16:9", "Full" };
+static const char *const light_names[] = { "Off", "On", "Dark" };
 static const char *const impact_names[] = { "Off", "On", "Brutal" };
 static const char *const reverb_names[] = { "Off", "Low", "Medium", "High" };
 static const char *const onoff_names[] = { "Off", "On" };
@@ -131,6 +132,9 @@ static void build(void)
 		choice("Screen shake", &settings.fx_shake, onoff_names, 2);
 		choice("Damage flash", &settings.fx_damage, onoff_names, 2);
 		choice("Rumble", &settings.rumble, onoff_names, 2);
+		choice("Scorch and blood", &settings.fx_decals, onoff_names, 2);
+		choice("Shadows", &settings.fx_shadows, onoff_names, 2);
+		choice("Lighting", &settings.fx_lighting, light_names, LIGHT_COUNT);
 		action("All On", DO_ALL_ON);
 		action("All Off", DO_ALL_OFF);
 		action("Back", DO_BACK);
@@ -235,7 +239,8 @@ static void activate(item *it)
 	case DO_ALL_ON:
 	case DO_ALL_OFF:
 		settings.fx_muzzle = settings.fx_sparks = settings.fx_explosions = settings.fx_shake =
-			settings.fx_damage = settings.rumble = it->action == DO_ALL_ON;
+			settings.fx_damage = settings.rumble = settings.fx_decals = settings.fx_shadows =
+			settings.fx_lighting = it->action == DO_ALL_ON;
 		changed = 1;
 		settings_save();
 		break;

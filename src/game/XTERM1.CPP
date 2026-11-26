@@ -702,6 +702,7 @@ void loaddataforoptions(void)
 // lines 929-1309
 i16 roomsetup(i16 room, i16 fadeoutflag, i16 newy, i16 doorx, i16 doory, i16 doorr)
 {
+	sys_event(SYS_EV_ROOM, 0, 0, room);  // PORT: layers
 	i16 gengtype[4];
 	char far *filename;
 	char count, count2;

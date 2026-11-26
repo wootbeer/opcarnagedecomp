@@ -18,4 +18,14 @@ void effects_shake(float *dx, float *dy);
 // 0 when nothing is due
 float effects_rumble(int *ms);
 
+// Layers (render.cpp), drawn in game pixels into a 320x200 target with
+// draw2d begun:
+// 1 once after a new room came up: clear the kept scorch and blood
+int effects_room_changed(void);
+// the scorch, blood and dirt made since the last call, to add to the kept
+// layer (premultiplied alpha)
+void effects_draw_decals(void);
+// this frame's lights, added up on black
+void effects_draw_lights(void);
+
 #endif

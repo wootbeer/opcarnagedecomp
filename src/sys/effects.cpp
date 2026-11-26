@@ -6,6 +6,7 @@
 #include "effects.h"
 #include "sys.h"
 #include "settings.h"
+#include "CARNAGE.H"
 #include <atomic>
 #include <math.h>
 #include <stdlib.h>
@@ -27,7 +28,7 @@ void sys_event(int type, int x, int y, int value)
 
 // ---- particles ----
 
-enum { P_GLOW, P_SPARK, P_SMOKE, P_RING, P_BLOOD };
+enum { P_GLOW, P_SPARK, P_SMOKE, P_RING, P_BLOOD, P_LIGHT };   // P_LIGHT: for Lighting only, not drawn
 
 struct particle
 {
@@ -41,6 +42,18 @@ struct particle
 #define MAXPARTS 768
 static particle parts[MAXPARTS];
 static int nparts;
+
+// Layers: scorch, blood and dirt waiting to be drawn into the kept layer
+enum { D_SCORCH, D_BLOOD, D_DIRT };
+struct decal { int kind; float x, y, size; };
+static decal decals[64];
+static int ndecals, room_changed;
+
+static void add_decal(int kind, float x, float y, float size)
+{
+	if (!settings.fx_decals || ndecals >= 64) return;
+	decals[ndecals++] = { kind, x, y, size };
+}
 
 static float shake_amount, shake_x, shake_y;
 static float damage_flash;
@@ -98,6 +111,16 @@ static void ring(float x, float y, float from, float to, float life, float a)
 	p->r = 1; p->g = 0.85f; p->b = 0.6f; p->a = a;
 }
 
+// A light for the Lighting setting (separate from the glows, which have their own switch)
+static void light(float x, float y, float radius, float life, float r, float g, float b, float a)
+{
+	if (!settings.fx_lighting) return;
+	particle *p = spawn(P_LIGHT, x, y, life);
+	if (!p) return;
+	p->size = radius;
+	p->r = r; p->g = g; p->b = b; p->a = a;
+}
+
 static void smoke(float x, float y, int n, float size)
 {
 	for (int i = 0; i < n; i++)
@@ -145,6 +168,10 @@ static void handle(const event &e)
 			// shots start partway along the gun; the barrel ends about 6 pixels on
 			glow(x + 1 + d[0] * 7, y + 1 + d[1] * 7, 5, 0.06f, 1, 0.85f, 0.45f, 0.9f);
 		}
+		{
+			const float *d = dir8[e.value & 7];
+			light(x + 1 + d[0] * 7, y + 1 + d[1] * 7, 22, 0.07f, 1, 0.8f, 0.45f, 0.8f);
+		}
 		break;
 	case SYS_EV_HIT:
 		if (settings.fx_sparks)
@@ -152,6 +179,8 @@ static void handle(const event &e)
 			glow(x, y, 3, 0.05f, 1, 0.9f, 0.6f, 0.8f);
 			sparks(x, y, 5, 90, 0.25f);
 		}
+		light(x, y, 10, 0.06f, 1, 0.85f, 0.55f, 0.6f);
+		if (rand() % 3 == 0) add_decal(D_DIRT, x, y, 4);
 		break;
 	case SYS_EV_EXPLODE:
 	{
@@ -163,6 +192,8 @@ static void handle(const event &e)
 			smoke(x, y, (int)(s / 4), s);
 			if (settings.fx_sparks) sparks(x, y, (int)(s / 2), 120, 0.4f);
 		}
+		light(x, y, s * 2.4f, 0.45f, 1, 0.6f, 0.25f, 1.0f);
+		add_decal(D_SCORCH, x, y, s);
 		shake(s / 32 * 2.5f);
 		rumble(s / 32 * 0.6f, 120);
 		break;
@@ -179,6 +210,7 @@ static void handle(const event &e)
 				p->size = frand(0.8f, 1.6f);
 				p->r = frand(0.45f, 0.65f); p->g = 0; p->b = 0; p->a = 0.9f;
 			}
+		add_decal(D_BLOOD, x, y, 1);
 		shake(1.5f);
 		rumble(0.4f, 100);
 		break;
@@ -188,9 +220,14 @@ static void handle(const event &e)
 		rumble(0.5f, 150);
 		break;
 	case SYS_EV_DEATH:
+		add_decal(D_BLOOD, x, y, 2);
 		if (settings.fx_damage && !settings.reduce_flash) damage_flash = 1;
 		shake(5);
 		rumble(1.0f, 400);
+		break;
+	case SYS_EV_ROOM:
+		ndecals = 0;
+		room_changed = 1;
 		break;
 	case SYS_EV_BOMB:
 		if (settings.fx_explosions)
@@ -198,6 +235,8 @@ static void handle(const event &e)
 			ring(x, y, 10, 140, 0.6f, 0.7f);
 			glow(x, y, 40, 0.2f, 1, 0.8f, 0.5f, 0.6f);
 		}
+		light(x, y, 120, 0.6f, 1, 0.75f, 0.45f, 1.0f);
+		add_decal(D_SCORCH, x, y, 28);
 		shake(4);
 		rumble(0.8f, 300);
 		break;
@@ -316,4 +355,103 @@ void effects_draw(int x, int y, int vw, int vh, int w, int h)
 		draw2d_box(x + hw, y + hh, hw, hh, 0, 0.9f, 0, 0, a * 0.25f);
 	}
 	draw2d_end();
+}
+
+// ---- Layers ----------------------------------------------------------------
+
+int effects_room_changed(void)
+{
+	int r = room_changed;
+	room_changed = 0;
+	return r;
+}
+
+static void scorch(float x, float y, float s)
+{
+	// soft and patchy, so a few on the same spot build up instead of making a hole
+	draw2d_dot(x, y, s * 0.6f, 1, 0.08f, 0.06f, 0.04f, 0.32f);
+	for (int i = 0; i < 4; i++)
+		draw2d_dot(x + frand(-s, s) * 0.35f, y + frand(-s, s) * 0.35f, s * frand(0.15f, 0.3f), 1, 0.07f, 0.05f, 0.03f, 0.2f);
+	// dirt and bits thrown out
+	for (int i = 0; i < (int)(s / 2.5f); i++)
+	{
+		float a = frand(0, 6.2832f), d = frand(s * 0.3f, s * 1.2f);
+		draw2d_dot(x + cosf(a) * d, y + sinf(a) * d, frand(0.5f, 1.0f), 0, 0.13f, 0.11f, 0.09f, 0.65f);
+	}
+}
+
+static void blood(float x, float y, float big)
+{
+	draw2d_dot(x, y, 2.5f * big, 0, 0.30f, 0.02f, 0.02f, 0.7f);
+	draw2d_dot(x, y, 4.5f * big, 1, 0.28f, 0.01f, 0.01f, 0.5f);
+	for (int i = 0; i < (int)(10 * big); i++)
+	{
+		float a = frand(0, 6.2832f), d = frand(2, 12 * big);
+		draw2d_dot(x + cosf(a) * d, y + sinf(a) * d, frand(0.5f, 1.3f), 0, frand(0.3f, 0.45f), 0.02f, 0.02f, 0.8f);
+	}
+	// a couple of streaks
+	for (int k = 0; k < 2; k++)
+	{
+		float a = frand(0, 6.2832f), len = frand(5, 10 * big);
+		for (float d = 2; d < len; d += 0.8f)
+			draw2d_dot(x + cosf(a) * d, y + sinf(a) * d, 0.7f * (1 - d / len) + 0.3f, 0, 0.33f, 0.02f, 0.02f, 0.7f);
+	}
+}
+
+static void dirt(float x, float y)
+{
+	for (int i = 0; i < 3; i++)
+		draw2d_dot(x + frand(-4, 4), y + frand(-4, 4), frand(0.5f, 0.8f), 0, 0.15f, 0.13f, 0.1f, 0.5f);
+}
+
+void effects_draw_decals(void)
+{
+	for (int i = 0; i < ndecals; i++)
+	{
+		const decal *d = &decals[i];
+		if (d->kind == D_SCORCH) scorch(d->x, d->y, d->size);
+		else if (d->kind == D_BLOOD) blood(d->x, d->y, d->size);
+		else dirt(d->x, d->y);
+	}
+	ndecals = 0;
+}
+
+// The colour a shot's light takes: the shot's own colour on screen
+static void shot_colour(int x, int y, float *r, float *g, float *b)
+{
+	*r = 1; *g = 0.8f; *b = 0.5f;
+	if (x < 0 || x >= 320 || y < 0 || y >= 192) return;
+	int c = sys_vram[y * 320 + x];
+	float cr = sys_dac[c * 3] & 63, cg = sys_dac[c * 3 + 1] & 63, cb = sys_dac[c * 3 + 2] & 63;
+	float hi = cr > cg ? (cr > cb ? cr : cb) : (cg > cb ? cg : cb);
+	if (hi < 8) return;
+	*r = cr / hi; *g = cg / hi; *b = cb / hi;
+}
+
+void effects_draw_lights(void)
+{
+	float k = settings.reduce_flash ? 0.5f : 1;
+	for (int i = 0; i < nparts; i++)
+	{
+		const particle *p = &parts[i];
+		if (p->kind != P_LIGHT) continue;
+		float t = p->age / p->life, fade = (1 - t) * (1 - t);
+		draw2d_dot(p->x, p->y, p->size, 1, p->r, p->g, p->b, p->a * fade * k);
+	}
+	// the player's shots in flight
+	int n = nofpshot;
+	if (n > 20) n = 20;
+	for (int i = 0; i < n; i++)
+	{
+		int type = pshot[i][1], w = pshot[i][2], h = pshot[i][3];
+		if (type == 6 || w <= 0 || w > 64) continue;   // bombs don't glow
+		int cx = pshot[i][9] + w / 2, cy = pshot[i][10] + h / 2;
+		float r, g, b;
+		shot_colour(cx, cy, &r, &g, &b);
+		float radius = 10 + w * 0.8f;
+		draw2d_dot((float)cx, (float)cy, radius, 1, r, g, b, 0.55f * k);
+	}
+	// Dark: a little light around the player so the way ahead shows
+	if (settings.fx_lighting == LIGHT_DARK && sd[0][2] > 0)
+		draw2d_dot(sd[0][9] + sd[0][2] / 2.0f, sd[0][10] + sd[0][3] / 2.0f, 45, 1, 1, 0.95f, 0.85f, 0.18f);
 }

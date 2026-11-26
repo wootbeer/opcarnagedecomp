@@ -12,6 +12,9 @@
 
 // VGA mode 13h: the A000 window and the DAC (6-bit R,G,B per colour)
 extern unsigned char sys_vram[65536];
+// 1 where the shown frame has a sprite drawn over the background (for the
+// Layers effects: scorch and blood go under sprites, sprites cast shadows)
+extern unsigned char sys_vram_mask[64000];
 extern volatile unsigned char sys_dac[768];
 extern volatile int sys_videomode;          // 3 = text, 0x13 = graphics
 

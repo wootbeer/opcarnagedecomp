@@ -9,6 +9,7 @@ Unreleased
 - Picture settings: screen filters (LCD, CRT, CRT curved, Scanlines, Smooth), bloom, color looks including one for each sector, brightness
 - Accessibility: Reduce flashing and Reduce motion
 - Widescreen: the rooms fill a 16:9 or wider screen, with the status line on top
+- Effects: Scorch and blood, Shadows, Lighting (On or Dark)
 - Sound settings: Music, Sound effects and Voices levels, More channels, Stereo, Reverb, Bass boost, Heavy impacts (On or Brutal). Volume moved to the Sound page
 
 0.2.0

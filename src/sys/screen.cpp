@@ -8,6 +8,7 @@
 #include <streambuf>
 
 unsigned char sys_vram[65536];
+unsigned char sys_vram_mask[64000];
 volatile unsigned char sys_dac[768];
 volatile int sys_videomode = 3;
 volatile char sys_textscreen[25][80];

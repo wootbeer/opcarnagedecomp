@@ -46,7 +46,8 @@ static inline int gl_load(void) { return 1; }
 	X(PFNGLBINDFRAMEBUFFERPROC, glBindFramebuffer) \
 	X(PFNGLFRAMEBUFFERTEXTURE2DPROC, glFramebufferTexture2D) \
 	X(PFNGLDELETEFRAMEBUFFERSPROC, glDeleteFramebuffers) \
-	X(PFNGLCHECKFRAMEBUFFERSTATUSPROC, glCheckFramebufferStatus)
+	X(PFNGLCHECKFRAMEBUFFERSTATUSPROC, glCheckFramebufferStatus) \
+	X(PFNGLBLENDFUNCSEPARATEPROC, glBlendFuncSeparate)
 
 // OpenGL 1.1 functions, loaded too so nothing links against the GL library
 typedef void (APIENTRY *gl_viewport_fn)(GLint, GLint, GLsizei, GLsizei);
@@ -117,6 +118,7 @@ GL_FUNCTIONS11(GL_DECLARE)
 #define glFramebufferTexture2D p_glFramebufferTexture2D
 #define glDeleteFramebuffers p_glDeleteFramebuffers
 #define glCheckFramebufferStatus p_glCheckFramebufferStatus
+#define glBlendFuncSeparate p_glBlendFuncSeparate
 #define glViewport p_glViewport
 #define glClearColor p_glClearColor
 #define glClear p_glClear

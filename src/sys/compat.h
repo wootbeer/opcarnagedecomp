@@ -73,7 +73,8 @@ enum
 	SYS_EV_BLOOD,      // blood explosion made
 	SYS_EV_HURT,       // player hurt; value = damage
 	SYS_EV_DEATH,      // player died
-	SYS_EV_BOMB        // scatter bomb released
+	SYS_EV_BOMB,       // scatter bomb released
+	SYS_EV_ROOM        // a new room is being set up (value: its number)
 };
 void sys_event(int type, int x, int y, int value);
 
