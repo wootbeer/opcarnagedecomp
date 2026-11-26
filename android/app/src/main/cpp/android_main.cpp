@@ -364,11 +364,11 @@ static void renderthread(void)
 		}
 		else
 		{
+			menu_pad(0, 0, 0);   // before opening: the menu then ignores the Select still held
 			if ((pad.buttons & ~last_buttons) & PAD_BIT(PAD_SELECT)) menu_open();
 			else if (pad.buttons & ~last_buttons) sys_skip_press();
 			for (int i = 0; i < nt; i++)
 				if (touches[i].action == 0 || touches[i].action == 5) sys_skip_press();
-			menu_pad(0, 0, 0);
 			sys_pad_update(havepad || touched ? &pad : NULL, touched);
 		}
 		last_buttons = pad.buttons;

@@ -58,7 +58,7 @@ Gamepad:
 | Back / Select | Settings |
 | Left stick click | Pause |
 
-In the game's menus and screens A and Start confirm (Enter, and Yes) and B goes back (Esc, and No), whatever the remap says.  
+In the game's menus and screens A and Start confirm (Enter, and Yes) and B goes back (Esc, and No), whatever the remap says. On the pause screen A, B and Start resume.  
 The buttons can be changed for play in Controls, Remap Gamepad.
 
 Settings

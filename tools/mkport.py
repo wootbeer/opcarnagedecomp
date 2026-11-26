@@ -163,6 +163,10 @@ clearhud:
     if name == 'MONSTER.CPP':
         s = patch(s, '\tif (sd[num][18] == 23)\n\t\tif (effect == 0)\n\t\t{\n\t\t\teffect = 2;\n\t\t\tfxcounter = 0;\n',
                   '\tif (sd[num][18] == 23)\n\t\tif (effect == 0)\n\t\t{\n\t\t\teffect = 2;\n\t\t\tfxcounter = 0;\n\t\t\tsys_event(SYS_EV_NUKE, sd[0][9] + (sd[0][2] >> 1), sd[0][10] + (sd[0][3] >> 1), 0);  // PORT: effects\n', name)
+    # the pause screen: the shell lets A, B and Start resume (sys_game_paused)
+    if name == 'XTERM1.CPP':
+        s = patch(s, '\t\t\t\t\tdo ; while (keybstatus[25] == 0 && keybstatus[1] == 0);\n',
+                  '\t\t\t\t\tsys_game_paused(1);  // PORT\n\t\t\t\t\tdo ; while (keybstatus[25] == 0 && keybstatus[1] == 0);\n\t\t\t\t\tsys_game_paused(0);  // PORT\n', name)
     # Layers: scorch and blood belong to one room
     if name == 'XTERM1.CPP':
         s = patch(s, 'int roomsetup(int room, int fadeoutflag, int newy, int doorx, int doory, int doorr)\n{\n',

@@ -108,7 +108,13 @@ static void blit(unsigned char *seg, u16 di, const unsigned char *si, u16 skip, 
 		do
 		{
 			unsigned char al = *si++;
-			if (al) { seg[di] = al; if (mask) mask[di] = mark; }
+			if (al)
+			{
+				// a hit sprite's pixels flash, but not the bits of wall some
+				// carry, drawn the same as the background under them
+				if (mask) mask[di] = mark == 2 && di < 64000 && page2()[di] == al ? 1 : mark;
+				seg[di] = al;
+			}
 			di++;
 		} while (--cx != 0);
 		di += skip;

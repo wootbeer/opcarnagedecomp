@@ -22,6 +22,12 @@ void sys_send_key(int index, int down)
 // ---- aiming (Controls) ------------------------------------------------------
 
 static volatile int pad_aim = -1, pad_fire, mouse_aim = -1, mouse_fire;
+static volatile int game_paused;
+
+void sys_game_paused(int on)
+{
+	game_paused = on;
+}
 
 // 0-15 from a direction (0 up, clockwise), or every other one for 8
 static int aim_from(float x, float y)
@@ -83,7 +89,15 @@ void sys_pad_update(const sys_pad *pad, unsigned touch)
 		if (settings.swap_sticks) { mx = pad->rx; my = pad->ry; ax = pad->lx; ay = pad->ly; }
 		if (pad->lt > 0.5f) b |= PAD_BIT(PAD_L2);
 		if (pad->rt > 0.5f) b |= PAD_BIT(PAD_R2);
-		if (sys_playfield_on)
+		if (game_paused)
+		{
+			// the pause screen: A, B and Start resume (P), as Esc there would
+			// go on to quit the game
+			if (b & (PAD_BIT(PAD_A) | PAD_BIT(PAD_B) | PAD_BIT(PAD_START))) want[0x19] = 1;
+			for (int i = 0; i < PAD_NREMAP; i++)
+				if ((b & PAD_BIT(i)) && settings.map[i] == ACT_PAUSE) want[0x19] = 1;
+		}
+		else if (sys_playfield_on)
 		{
 			// in the rooms: the buttons as remapped
 			for (int i = 0; i < PAD_NREMAP; i++)

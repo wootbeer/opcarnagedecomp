@@ -104,6 +104,9 @@ int sys_shot_dir(int shootrotation);
 // marked to flash white (glib1.cpp)
 void sys_hit_flash(int index);
 
+// The game's pause screen is up (it waits for P or Esc)
+void sys_game_paused(int on);
+
 // Widescreen: on while the game shows its rooms with the status line at the
 // bottom (statusline() was drawn), off when a full screen picture or a cleared
 // screen comes up

@@ -1177,7 +1177,9 @@ char maingame(void)
 					loadfile("graphics\\pausee.res", spritebuffer + extraanimoffset, 4228);
 					setsprite(spritebuffer + extraanimoffset, 94, 78, 192, 0);
 					flipscreen();
+					sys_game_paused(1);  // PORT
 					do ; while (keybstatus[25] == 0 && keybstatus[1] == 0);
+					sys_game_paused(0);  // PORT
 					keybstatus[25] = keybstatus[1] = 0;
 					loadfile("graphics\\extra3.res", spritebuffer + extraanimoffset, 7780);
 					copybackground();
