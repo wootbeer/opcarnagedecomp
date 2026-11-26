@@ -37,6 +37,7 @@ i16 screensetup(void)
 // lines 94-111
 void clearscreen(void)
 {
+	sys_playfield(0);  // PORT: Widescreen
 	memset(page1(), 0, 64000);
 }
 

@@ -118,6 +118,13 @@ clearhud:
                   '\tloadfile("graphics\\\\line.res", linegraphic, 448);\n\tsys_text_input(1);  // PORT: the shell can show a keyboard\n', name)
         s = patch(s, '\t} while (letter != 13 && letter != 27);\n\tkeybstatus[28] = keybstatus[1] = 0;\n',
                   '\t} while (letter != 13 && letter != 27);\n\tsys_text_input(0);  // PORT\n\tkeybstatus[28] = keybstatus[1] = 0;\n', name)
+    # Widescreen: the shell needs to know when the rooms are showing
+    if name == 'XTERM1.CPP':
+        s = patch(s, 'void statusline(void)\n{\n\tstatic char healthbarcount = 0, lifeanimcount = 0, bombanimcount = 0, counter = 0, flag = 0;\n',
+                  'void statusline(void)\n{\n\tstatic char healthbarcount = 0, lifeanimcount = 0, bombanimcount = 0, counter = 0, flag = 0;\n\tsys_playfield(1);  // PORT: Widescreen\n', name)
+    if name == 'OPTIONS.CPP':
+        s = patch(s, 'void loadscreen(char far *buffer)\n{\n\tunsigned int handle;\n',
+                  'void loadscreen(char far *buffer)\n{\n\tunsigned int handle;\n\tsys_playfield(0);  // PORT: Widescreen\n', name)
     # effects and rumble: tell the shell what's happening (sys_event)
     if name == 'COLLIDE.CPP':
         for fn, half, size, ev in (('initexplo16', 10, 16, 'SYS_EV_EXPLODE'), ('initexplo32', 20, 32, 'SYS_EV_EXPLODE'),

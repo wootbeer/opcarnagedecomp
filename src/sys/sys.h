@@ -45,6 +45,9 @@ void sys_draw_text(uint32_t *out, int pitch, int order);
 // 1 while the game wants letters typed (see sys_text_input in compat.h)
 extern volatile int sys_textinput;
 
+// 1 while the game shows its rooms (see sys_playfield in compat.h), for Widescreen
+extern volatile int sys_playfield_on;
+
 // Set while the app is in the background: the game, timer and sound stop
 extern volatile int sys_hold;
 

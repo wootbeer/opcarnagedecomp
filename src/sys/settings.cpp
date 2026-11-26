@@ -19,6 +19,7 @@ void settings_defaults(void)
 {
 	settings.display = DISPLAY_DEFAULT;
 	settings.fullscreen = 0;
+	settings.widescreen = WIDE_OFF;
 	settings.volume = 100;
 	settings.touch_mode = TOUCH_AUTO;
 	settings.touch_size = 100;
@@ -69,6 +70,7 @@ void settings_load(void)
 		if (sscanf(line, " %63[^= ] = %d", key, &v) != 2) continue;
 		if (!strcmp(key, "display")) settings.display = v;
 		else if (!strcmp(key, "fullscreen")) settings.fullscreen = v;
+		else if (!strcmp(key, "widescreen")) settings.widescreen = v;
 		else if (!strcmp(key, "volume")) settings.volume = v;
 		else if (!strcmp(key, "touch_mode")) settings.touch_mode = v;
 		else if (!strcmp(key, "touch_size")) settings.touch_size = v;
@@ -89,6 +91,7 @@ void settings_load(void)
 	fclose(f);
 	clamp(&settings.display, 0, DISPLAY_COUNT - 1);
 	clamp(&settings.fullscreen, 0, 1);
+	clamp(&settings.widescreen, 0, WIDE_COUNT - 1);
 	clamp(&settings.volume, 0, 100);
 	clamp(&settings.touch_mode, 0, TOUCH_COUNT - 1);
 	clamp(&settings.touch_size, 25, 300);
@@ -106,7 +109,8 @@ void settings_save(void)
 	path(name, sizeof name);
 	FILE *f = fopen(name, "w");
 	if (!f) return;
-	fprintf(f, "display=%d\nfullscreen=%d\nvolume=%d\n", settings.display, settings.fullscreen, settings.volume);
+	fprintf(f, "display=%d\nfullscreen=%d\nwidescreen=%d\nvolume=%d\n",
+		settings.display, settings.fullscreen, settings.widescreen, settings.volume);
 	fprintf(f, "touch_mode=%d\ntouch_size=%d\ntouch_opacity=%d\n",
 		settings.touch_mode, settings.touch_size, settings.touch_opacity);
 	for (int i = 0; i < PAD_NREMAP; i++) fprintf(f, "map_%s=%d\n", map_names[i], settings.map[i]);

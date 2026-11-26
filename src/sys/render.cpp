@@ -4,6 +4,11 @@
 // Smooth (xBR) as in the other ports), then Bloom and the Color settings, at
 // 4:3 (Default), stretched, or at whole-number multiples (Integer).
 //
+// Widescreen (like gotandroid's minimal HUD): while the rooms are showing,
+// the playfield (rows 0-191) fills a wide screen and the status line (rows
+// 192-199) is drawn over its bottom edge in three parts: weapon and ammo on
+// the left, health in the middle, the power-up on the right.
+//
 // Bloom follows the snprecomp port: what glows is picked by colour (bright,
 // strongly coloured: lava, fire, energy), blurred at two sizes and added
 // around it, more at its edges than over it. Here only colours with red in
@@ -254,10 +259,25 @@ static void build(picture_program *p, int filter)
 	p->brightness = glGetUniformLocation(id, "Brightness");
 }
 
+// The status line over the picture in Widescreen: colour 0 is see-through,
+// Tint darkens it for the shadow
+static const char *hud_src =
+	"uniform sampler2D Texture;\n"
+	"uniform vec4 Tint;\n"
+	"uniform vec4 Area;\n"   // the part of the status line: x, y, width, height in texture units
+	"varying vec2 v_uv;\n"
+	"void main() {\n"
+	"	vec4 c = texture2D(Texture, Area.xy + v_uv * Area.zw);\n"
+	"	gl_FragColor = vec4(c.rgb * Tint.rgb, c.a * Tint.a);\n"
+	"}\n";
+
 // ---- textures and bloom targets ---------------------------------------------------
 
-static GLuint tex_graphics, tex_text;
+static GLuint tex_graphics, tex_text, tex_wide, tex_hud;
 static uint32_t pix_graphics[320 * 200], pix_text[640 * 400];
+static unsigned char pix_hud[320 * 8 * 4];
+static GLuint hud_program;
+static GLint hud_tint, hud_area;
 
 struct target { GLuint tex, fbo; int w, h; };
 static target bloom_level[2], bloom_temp[2];
@@ -295,6 +315,13 @@ void render_setup(void)
 	for (int i = 0; i < FILTER_COUNT; i++) programs[i] = picture_program();
 	tex_graphics = make_texture(320, 200);
 	tex_text = make_texture(640, 400);
+	tex_wide = make_texture(320, 192);
+	tex_hud = make_texture(320, 8);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+	hud_program = link(hud_src);
+	hud_tint = glGetUniformLocation(hud_program, "Tint");
+	hud_area = glGetUniformLocation(hud_program, "Area");
 	bloom_level[0] = make_target(320, 200);
 	bloom_temp[0] = make_target(320, 200);
 	bloom_level[1] = make_target(160, 100);
@@ -396,10 +423,27 @@ static float bloom_strength(void)
 
 // ---- the frame -------------------------------------------------------------------------
 
+// Widescreen is for the rooms only (menus and full screen pictures stay 4:3),
+// and for screens wider than 4:3
+static int widescreen_now(int w, int h)
+{
+	return settings.widescreen != WIDE_OFF && sys_videomode == 0x13 && sys_playfield_on && w * 3 > h * 4;
+}
+
 void render_rect(int w, int h, int *x, int *y, int *vw, int *vh)
 {
 	*vw = w;
 	*vh = h;
+	if (widescreen_now(w, h))
+	{
+		// the playfield's 192 rows fill the height; the status line's 8 rows
+		// would be below the screen
+		if (settings.widescreen == WIDE_16_9 && w * 9 > h * 16) *vw = h * 16 / 9;
+		*vh = h * 200 / 192;
+		*x = (w - *vw) / 2;
+		*y = 0;
+		return;
+	}
 	if (settings.display == DISPLAY_INTEGER)
 	{
 		// square pixels, the biggest whole multiple of 320x200 that fits
@@ -418,6 +462,53 @@ void render_rect(int w, int h, int *x, int *y, int *vw, int *vh)
 	*y = (h - *vh) / 2;
 }
 
+// The status line in Widescreen, over the bottom of the playfield
+static void draw_hud(int w, int h, int x, int vw)
+{
+	if (!hud_program) return;
+	unsigned char row[320 * 8];
+	memcpy(row, sys_vram + 192 * 320, sizeof row);
+	for (int i = 0; i < 320 * 8; i++)
+	{
+		unsigned char c = row[i], *o = pix_hud + i * 4;
+		o[0] = (unsigned char)((sys_dac[c * 3] & 63) * 255 / 63);
+		o[1] = (unsigned char)((sys_dac[c * 3 + 1] & 63) * 255 / 63);
+		o[2] = (unsigned char)((sys_dac[c * 3 + 2] & 63) * 255 / 63);
+		o[3] = c ? 255 : 0;
+	}
+	glActiveTexture(GL_TEXTURE0);
+	glBindTexture(GL_TEXTURE_2D, tex_hud);
+	glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 320, 8, GL_RGBA, GL_UNSIGNED_BYTE, pix_hud);
+
+	// a game pixel's size, as on the original 4:3 screen (taller than wide)
+	float ph = h / 192.0f, pw = ph * 5 / 6;
+	int shadow = (int)(ph / 2 + 0.5f) > 1 ? (int)(ph / 2 + 0.5f) : 1;
+	int margin = (int)(pw * 4), top = (int)(h - ph * 9);
+	static const struct { int from, to, place; } parts[] = {
+		{ 0, 96, -1 },     // weapon and ammo
+		{ 96, 210, 0 },    // heart and health bar
+		{ 250, 320, 1 },   // power-up
+	};
+	glUseProgram(hud_program);
+	glUniform1i(glGetUniformLocation(hud_program, "Texture"), 0);
+	glEnable(GL_BLEND);
+	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+	for (int pass = 0; pass < 2; pass++)
+		for (const auto &part : parts)
+		{
+			int width = (int)((part.to - part.from) * pw + 0.5f), height = (int)(ph * 8 + 0.5f);
+			int left = part.place < 0 ? x + margin : part.place > 0 ? x + vw - margin - width : x + (vw - width) / 2;
+			int off = pass == 0 ? shadow : 0;
+			glViewport(left + off, h - top - height - off, width, height);
+			if (pass == 0) glUniform4f(hud_tint, 0, 0, 0, 0.75f);
+			else glUniform4f(hud_tint, 1, 1, 1, 1);
+			glUniform4f(hud_area, part.from / 320.0f, 0, (part.to - part.from) / 320.0f, 1);
+			draw_quad();
+		}
+	glDisable(GL_BLEND);
+	glViewport(0, 0, w, h);
+}
+
 void render_game(int w, int h)
 {
 	glDisable(GL_BLEND);
@@ -426,13 +517,25 @@ void render_game(int w, int h)
 	int tw, th;
 	GLuint source;
 	glActiveTexture(GL_TEXTURE0);
+	int wide = widescreen_now(w, h);
 	if (sys_videomode == 0x13)
 	{
 		sys_draw_graphics(pix_graphics, 320, SYS_RGBA);
-		glBindTexture(GL_TEXTURE_2D, tex_graphics);
-		glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 320, 200, GL_RGBA, GL_UNSIGNED_BYTE, pix_graphics);
-		source = tex_graphics;
-		tw = 320; th = 200;
+		if (wide)
+		{
+			// the playfield alone; the status line is drawn after
+			glBindTexture(GL_TEXTURE_2D, tex_wide);
+			glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 320, 192, GL_RGBA, GL_UNSIGNED_BYTE, pix_graphics);
+			source = tex_wide;
+			tw = 320; th = 192;
+		}
+		else
+		{
+			glBindTexture(GL_TEXTURE_2D, tex_graphics);
+			glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 320, 200, GL_RGBA, GL_UNSIGNED_BYTE, pix_graphics);
+			source = tex_graphics;
+			tw = 320; th = 200;
+		}
 	}
 	else
 	{
@@ -453,9 +556,10 @@ void render_game(int w, int h)
 
 	int x, y, vw, vh;
 	render_rect(w, h, &x, &y, &vw, &vh);
+	int ph = wide ? h : vh, py = wide ? 0 : y;   // where the picture itself goes
 	float sx, sy;
 	effects_shake(&sx, &sy);
-	glViewport(x + (int)lrintf(sx * vw / 320), y - (int)lrintf(sy * vh / 200), vw, vh);
+	glViewport(x + (int)lrintf(sx * vw / 320), h - py - ph - (int)lrintf(sy * vh / 200), vw, ph);
 
 	int filter = settings.screen_filter;
 	if (filter < 0 || filter >= FILTER_COUNT) filter = FILTER_OFF;
@@ -472,11 +576,11 @@ void render_game(int w, int h)
 	glUniform1i(p->texture, 0);
 	glUniform2f(p->source_size, (GLfloat)tw, (GLfloat)th);
 	glUniform4f(p->tex_rect, 0, 0, 1, 1);
-	glUniform2f(p->output_size, (GLfloat)vw, (GLfloat)vh);
+	glUniform2f(p->output_size, (GLfloat)vw, (GLfloat)ph);
 	if (p->prescale >= 0)
 	{
-		int px = vw / tw, py = vh / th;
-		glUniform2f(p->prescale, (GLfloat)(px > 1 ? px : 1), (GLfloat)(py > 1 ? py : 1));
+		int nx = vw / tw, ny = ph / th;
+		glUniform2f(p->prescale, (GLfloat)(nx > 1 ? nx : 1), (GLfloat)(ny > 1 ? ny : 1));
 	}
 	glUniform1i(p->bloom_a, 1);
 	glUniform1i(p->bloom_b, 2);
@@ -494,4 +598,8 @@ void render_game(int w, int h)
 	glActiveTexture(GL_TEXTURE0);
 	glBindTexture(GL_TEXTURE_2D, source);
 	draw_quad();
+
+	glViewport(0, 0, w, h);
+	effects_draw(x, y, vw, vh, w, h);
+	if (wide) draw_hud(w, h, x, vw);
 }

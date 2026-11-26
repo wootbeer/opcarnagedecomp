@@ -1005,6 +1005,7 @@ i16 roomsetup(i16 room, i16 fadeoutflag, i16 newy, i16 doorx, i16 doory, i16 doo
 void statusline(void)
 {
 	static char healthbarcount = 0, lifeanimcount = 0, bombanimcount = 0, counter = 0, flag = 0;
+	sys_playfield(1);  // PORT: Widescreen
 	u16 score2, digit;
 	char count;
 

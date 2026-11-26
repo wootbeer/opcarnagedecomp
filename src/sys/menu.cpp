@@ -29,6 +29,7 @@ static item items[24];
 static int nitems;
 
 static const char *const display_names[] = { "Default", "Stretch", "Integer" };
+static const char *const wide_names[] = { "Off", "16:9", "Full" };
 static const char *const onoff_names[] = { "Off", "On" };
 static const char *const touch_names[] = { "Auto", "Always", "Off" };
 static const char *const filter_names[] = { "Off", "LCD", "CRT", "CRT curved", "Scanlines", "Smooth (xBR)" };
@@ -76,6 +77,7 @@ static void build(void)
 	{
 		action("Resume", DO_RESUME);
 		choice("Display", &settings.display, display_names, DISPLAY_COUNT);
+		choice("Widescreen", &settings.widescreen, wide_names, WIDE_COUNT);
 #ifndef __ANDROID__
 		choice("Full screen", &settings.fullscreen, onoff_names, 2);
 #endif

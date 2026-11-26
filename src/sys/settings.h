@@ -19,6 +19,7 @@ enum
 enum { ACT_NONE, ACT_FIRE, ACT_ESC, ACT_BOMB, ACT_WEAPON, ACT_PAUSE, ACT_COUNT };
 
 enum { DISPLAY_DEFAULT, DISPLAY_STRETCH, DISPLAY_INTEGER, DISPLAY_COUNT };
+enum { WIDE_OFF, WIDE_16_9, WIDE_FULL, WIDE_COUNT };
 enum { TOUCH_AUTO, TOUCH_ALWAYS, TOUCH_OFF, TOUCH_COUNT };
 enum { FILTER_OFF, FILTER_LCD, FILTER_CRT, FILTER_CRT_CURVED, FILTER_SCANLINES, FILTER_XBR, FILTER_COUNT };
 enum { BLOOM_OFF, BLOOM_LOW, BLOOM_MEDIUM, BLOOM_HIGH, BLOOM_VERY_HIGH, BLOOM_COUNT };
@@ -28,6 +29,7 @@ struct sys_settings_t
 {
 	int display;         // DISPLAY_*
 	int fullscreen;      // PC
+	int widescreen;      // WIDE_*: the rooms fill a wide screen, status line on top
 	int volume;          // percent
 	int touch_mode;      // TOUCH_*, Android
 	int touch_size;      // percent

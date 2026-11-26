@@ -82,6 +82,11 @@ void sys_event(int type, int x, int y, int value);
 int sys_skip_active(void);
 void sys_skip_screen_shown(void);
 
+// Widescreen: on while the game shows its rooms with the status line at the
+// bottom (statusline() was drawn), off when a full screen picture or a cleared
+// screen comes up
+void sys_playfield(int on);
+
 // Set while the game wants letters typed (password, high-score name), so the
 // shell can show an on-screen keyboard.
 void sys_text_input(int on);

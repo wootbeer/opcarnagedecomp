@@ -1585,6 +1585,7 @@ void loadbkg(char far *buffer)
 void loadscreen(char far *buffer)
 {
 	u16 handle;
+	sys_playfield(0);  // PORT: Widescreen
 
 	handle = openfile(buffer);
 

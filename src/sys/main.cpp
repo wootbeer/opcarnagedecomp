@@ -178,6 +178,7 @@ static int menu_key_for(SDL_Scancode s)
 // CARNAGE_WINSHOTS "ms ms ..." save the whole window as win-<ms>.bmp
 // CARNAGE_MENU    "ms:key ..."  menu keys at a time (o open, u d l r, k ok, b back)
 // CARNAGE_QUIT    ms   exit
+// CARNAGE_WINDOW  "WxH" window size
 
 static void save_bmp(const char *name, const uint32_t *argb, int w, int h)
 {
@@ -194,6 +195,8 @@ static void save_shot(Uint32 ms)
 	{
 		sys_draw_graphics(pix, 320, SYS_ARGB);
 		save_bmp(name, pix, 320, 200);
+		snprintf(name, sizeof name, "shot-%06u.raw", (unsigned)ms);   // the 8-bit page, for checking colours
+		if (FILE *f = fopen(name, "wb")) { fwrite(sys_vram, 1, 64000, f); fclose(f); }
 	}
 	else
 	{
@@ -352,8 +355,10 @@ int main(int argc, char *argv[])
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 1);
 	SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+	int win_w = 960, win_h = 720;
+	if (getenv("CARNAGE_WINDOW")) sscanf(getenv("CARNAGE_WINDOW"), "%dx%d", &win_w, &win_h);   // for testing
 	window = SDL_CreateWindow("Operation Carnage", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-		960, 720, SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_OPENGL);
+		win_w, win_h, SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_OPENGL);
 	glcontext = window ? SDL_GL_CreateContext(window) : NULL;
 	if (!glcontext || !gl_load())
 	{
@@ -467,12 +472,7 @@ int main(int argc, char *argv[])
 		if (rumble > 0 && pad)
 			SDL_GameControllerRumble(pad, (Uint16)(rumble * 0xFFFF), (Uint16)(rumble * 0xC000), rumble_ms);
 
-		render_game(w, h);
-		{
-			int x, y, vw, vh;
-			render_rect(w, h, &x, &y, &vw, &vh);
-			effects_draw(x, y, vw, vh, w, h);
-		}
+		render_game(w, h);   // the picture, effects and the Widescreen status line
 		menu_draw(w, h);
 		test_hooks(start, w, h);
 		SDL_GL_SwapWindow(window);

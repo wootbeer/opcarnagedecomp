@@ -403,12 +403,7 @@ static void renderthread(void)
 			plat_delay(10);
 			continue;
 		}
-		render_game(w, h);
-		{
-			int x, y, vw, vh;
-			render_rect(w, h, &x, &y, &vw, &vh);
-			effects_draw(x, y, vw, vh, w, h);
-		}
+		render_game(w, h);   // the picture, effects and the Widescreen status line
 		if (!menu_is_open()) touch_draw(&tv, w, h);
 		menu_draw(w, h);
 		if (!eglSwapBuffers(display, surface))

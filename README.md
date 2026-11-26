@@ -63,6 +63,7 @@ Settings
 --------
 F10, Start on a gamepad, or MENU on the touch controls opens the settings. The game waits while they're open.
 - Display: Default (4:3), Stretch or Integer (whole-number scaling)
+- Widescreen: Off, 16:9 or Full. In the rooms the playfield fills the screen and the status line (weapon, ammo, health, power-up) goes on top of it. Menus and other screens stay 4:3. Off by Default
 - Full screen (PC)
 - Volume
 - Skip waits: any key, button or tap skips the logos, the intro and screen waits. On by Default
