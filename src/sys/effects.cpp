@@ -37,7 +37,10 @@ void sys_event(int type, int x, int y, int value)
 
 // ---- particles ----
 
-enum { P_GLOW, P_SPARK, P_SMOKE, P_RING, P_BLOOD, P_LIGHT, P_GIB, P_DEBRIS, P_MIST, P_EMBER };
+enum { P_GLOW, P_SPARK, P_SMOKE, P_RING, P_BLOOD, P_LIGHT, P_GIB, P_DEBRIS, P_MIST, P_EMBER,
+	P_BUBBLE, P_TWINKLE };
+// P_BUBBLE: a lava bubble growing and popping into embers; P_TWINKLE: a
+// little four-pointed sparkle
 // Blood, gibs, debris, sparks, mist and embers are drawn as the game's own
 // pixels. P_MIST: a faint fine spray (blood, dust); P_EMBER: faint glowing
 // specks.
@@ -58,16 +61,24 @@ static particle parts[MAXPARTS];
 static int nparts;
 
 // Layers: scorch, blood and dirt waiting to be drawn into the kept layer
-enum { D_SCORCH, D_BLOOD, D_DIRT, D_SCRAP };   // D_SCRAP: a bit of metal, size in pixels
-struct decal { int kind; float x, y, size; };
+enum { D_SCORCH, D_BLOOD, D_DIRT, D_SCRAP, D_TREAD, D_STEP };
+// D_SCRAP: a bit of metal, size in pixels. D_TREAD: a tank's tracks, size its
+// width, (dx, dy) the way it's going. D_STEP: a walker's footprint.
+struct decal { int kind; float x, y, size, dx, dy; };
 static decal decals[160];
 static int ndecals, room_changed;
 
-static void add_decal(int kind, float x, float y, float size)
+static void add_decal(int kind, float x, float y, float size, float dx = 0, float dy = 0)
 {
-	if (!settings.fx_decals || ndecals >= 160) return;
-	decals[ndecals++] = { kind, x, y, size };
+	if (ndecals >= 160) return;
+	if (!settings.fx_decals && kind != D_TREAD && kind != D_STEP) return;
+	decals[ndecals++] = { kind, x, y, size, dx, dy };
 }
+
+// Score popups: points floating up where an enemy died
+struct popup { float x, y, age; int points; };
+static popup popups[16];
+static int npopups;
 
 static float shake_amount, shake_x, shake_y;
 static float quake;   // seconds of the mega bomb's long shake left
@@ -299,6 +310,7 @@ static void handle(const event &e)
 	{
 		int how = e.value & 255, flesh = how == 25, boss = how == 99, points = e.value >> 16;
 		if (how == 4) break;   // shots shot down
+		if (settings.fx_scores && points > 0 && npopups < 16) popups[npopups++] = { x, y, 0, points };
 		float w = (float)(e.value >> 8 & 255), big = boss ? 3 : w > 30 ? 1.6f : 1;
 		// only the tough ones (worth 150 points or more; small fry are 0-50) shake the screen
 		float tough = boss ? 3 : points >= 150 ? (points > 500 ? 2.5f : points / 200.0f) : 0;
@@ -380,6 +392,19 @@ static void handle(const event &e)
 		shake(5);
 		rumble(1.0f, 400);
 		break;
+	case SYS_EV_SPAWN:
+		if (settings.fx_sparkles)
+		{
+			mist(P_EMBER, x, y, 18, 60, 0.6f, 0.9f, 1);
+			for (int i = 0; i < 6; i++)
+			{
+				particle *p = spawn(P_TWINKLE, x + frand(-8, 8), y + frand(-8, 8), frand(0.25f, 0.45f));
+				if (p) { p->r = 0.8f; p->g = 0.95f; p->b = 1; p->a = 1; }
+			}
+			ring(x, y, 2, 16, 0.25f, 0.5f);
+			light(x, y, 26, 0.3f, 0.6f, 0.85f, 1, 0.8f);
+		}
+		break;
 	case SYS_EV_ROOM:
 		ndecals = 0;
 		room_changed = 1;
@@ -421,6 +446,80 @@ static void handle(const event &e)
 	}
 }
 
+static void pop_bubble(float x, float y)
+{
+	mist(P_EMBER, x, y - 1, 3, 25, 1, 0.55f, 0.15f);
+	light(x, y, 8, 0.15f, 1, 0.5f, 0.2f, 0.5f);
+}
+
+// Is the game's pixel there lava (a strong red)?
+static int lava_at(int x, int y)
+{
+	if (x < 0 || x >= 320 || y < 0 || y >= 192) return 0;
+	int c = sys_vram[y * 320 + x];
+	int r = sys_dac[c * 3] & 63, g = sys_dac[c * 3 + 1] & 63, b = sys_dac[c * 3 + 2] & 63;
+	return r >= 22 && r >= g * 2 && r >= b * 2;
+}
+
+// Things that happen on their own in the rooms: lava bubbles, pickups
+// sparkling, tread marks and footprints
+static void ambient_effects(float dt)
+{
+	if (settings.fx_lava)
+	{
+		int n = nofwater > 20 ? 20 : nofwater;
+		for (int i = 0; i < n; i++)
+		{
+			int x1 = water[i][0], y1 = water[i][1], x2 = water[i][2], y2 = water[i][3];
+			if (x2 <= x1 || y2 <= y1) continue;
+			float rate = (x2 - x1) * (y2 - y1) / 2500.0f;   // bubbles a second
+			if (frand(0, 1) > rate * dt) continue;
+			float x = frand((float)x1 + 2, (float)x2 - 2), y = frand((float)y1 + 2, (float)y2 - 2);
+			if (!lava_at((int)x, (int)y)) continue;   // water stays still
+			particle *p = spawn(P_BUBBLE, x, y, frand(0.35f, 0.6f));
+			if (p) p->a = 0.9f;
+		}
+	}
+	int n = nofs > 50 ? 50 : nofs;
+	if (settings.fx_sparkles)
+		for (int i = 1; i < n; i++)
+		{
+			if (sd[i][1] != 7 || frand(0, 1) > dt * 5) continue;   // pickups
+			particle *p = spawn(P_TWINKLE, sd[i][9] + frand(-1, sd[i][2] + 1), sd[i][10] + frand(-1, sd[i][3] + 1), frand(0.3f, 0.5f));
+			if (p) { p->r = 1; p->g = 0.95f; p->b = 0.6f; p->a = 0.9f; }
+		}
+	static short last_x[50], last_y[50], last_type[50];
+	static float moved[50];
+	for (int i = 1; i < 50; i++)
+	{
+		int type = i < n ? sd[i][1] : 0, x = i < n ? sd[i][9] : 0, y = i < n ? sd[i][10] : 0;
+		if (settings.fx_treads && (type == 16 || type == 13) && type == last_type[i])
+		{
+			float dx = (float)(x - last_x[i]), dy = (float)(y - last_y[i]), d = sqrtf(dx * dx + dy * dy);
+			if (d > 0 && d < 8)   // further is a different sprite in this slot
+			{
+				moved[i] += d;
+				float w = (float)sd[i][2], h = (float)sd[i][3];
+				if (type == 16 && moved[i] >= 2)
+				{
+					moved[i] = 0;
+					add_decal(D_TREAD, x + w / 2, y + h / 2, w, dx / d, dy / d);
+				}
+				else if (type == 13 && moved[i] >= 7)
+				{
+					moved[i] = 0;
+					static int side;
+					side = !side;
+					float px = -dy / d, py = dx / d, s = side ? 3.0f : -3.0f;
+					add_decal(D_STEP, x + w / 2 + px * s, y + h * 0.75f + py * s, 2);
+				}
+			}
+		}
+		else moved[i] = 0;
+		last_x[i] = (short)x; last_y[i] = (short)y; last_type[i] = (short)type;
+	}
+}
+
 void effects_update(float dt)
 {
 	unsigned t = ev_tail.load(std::memory_order_relaxed);
@@ -444,6 +543,7 @@ void effects_update(float dt)
 			// gibs and debris leave a mark where they land
 			if (p->kind == P_GIB) add_decal(D_BLOOD, p->x, p->y, 0.35f);
 			else if (p->kind == P_DEBRIS) add_decal(D_SCRAP, p->x, p->y, p->size);
+			else if (p->kind == P_BUBBLE) pop_bubble(p->x, p->y);
 			continue;
 		}
 		p->x += p->vx * dt;
@@ -458,6 +558,13 @@ void effects_update(float dt)
 		parts[n++] = *p;
 	}
 	nparts = n;
+	n = 0;
+	for (int i = 0; i < npopups; i++)
+	{
+		popups[i].age += dt;
+		if (popups[i].age < 0.9f) popups[n++] = popups[i];
+	}
+	npopups = n;
 
 	shake_amount *= expf(-dt * 8);
 	if (quake > 0)
@@ -480,8 +587,10 @@ void effects_update(float dt)
 	damage_flash -= dt / 0.35f;
 	if (damage_flash < 0) damage_flash = 0;
 
+	if (dt > 0 && sys_videomode == 0x13 && sys_playfield_on) ambient_effects(dt);
+
 	// a level change or a menu leaves nothing behind
-	if (sys_videomode != 0x13) { nparts = 0; shake_amount = 0; damage_flash = 0; }
+	if (sys_videomode != 0x13 || !sys_playfield_on) { nparts = 0; npopups = 0; shake_amount = 0; damage_flash = 0; quake = 0; }
 }
 
 void effects_shake(float *dx, float *dy)
@@ -501,7 +610,7 @@ float effects_rumble(int *ms)
 
 void effects_draw(int x, int y, int vw, int vh, int w, int h)
 {
-	if (!nparts && damage_flash <= 0) return;
+	if (!nparts && damage_flash <= 0 && !npopups) return;
 	float sx = vw / 320.0f, sy = vh / 200.0f, sr = (sx + sy) / 2;
 	float ox = x + shake_x * sx * (settings.fx_shake != 0), oy = y + shake_y * sy * (settings.fx_shake != 0);
 	draw2d_begin(w, h);
@@ -562,6 +671,31 @@ void effects_draw(int x, int y, int vw, int vh, int w, int h)
 					pixel(p->x, p->y, 1, p->r, p->g, p->b, p->a * fade);
 				}
 				break;
+			case P_BUBBLE:   // a ring of pixels growing, bright, then gone
+				if (pass == 1)
+				{
+					float rad = 0.4f + 2.2f * t;
+					if (rad < 1) pixel(p->x, p->y, 1, 1, 0.65f, 0.25f, p->a);
+					else
+						for (int k = 0; k < 8; k++)
+							pixel(p->x + cosf(k * 0.785f) * rad, p->y + sinf(k * 0.785f) * rad, 1, 1, 0.6f + 0.3f * t, 0.2f, p->a * (0.6f + 0.4f * t));
+				}
+				break;
+			case P_TWINKLE:   // a plus that grows and shrinks
+				if (pass == 1)
+				{
+					int arm = (int)(sinf(t * 3.1416f) * 2.5f + 0.5f);
+					pixel(p->x, p->y, 1, 1, 1, 1, p->a);
+					for (int k = 1; k <= arm; k++)
+					{
+						float a = p->a * (1 - k / 3.5f);
+						pixel(p->x + k, p->y, 1, p->r, p->g, p->b, a);
+						pixel(p->x - k, p->y, 1, p->r, p->g, p->b, a);
+						pixel(p->x, p->y + k, 1, p->r, p->g, p->b, a);
+						pixel(p->x, p->y - k, 1, p->r, p->g, p->b, a);
+					}
+				}
+				break;
 			case P_EMBER:
 				if (pass == 1) pixel(p->x, p->y, 1, p->r, p->g, p->b, p->a * fade * frand(0.5f, 1));
 				break;
@@ -572,6 +706,35 @@ void effects_draw(int x, int y, int vw, int vh, int w, int h)
 		}
 	}
 	draw2d_additive(0);
+	// score popups, in a small pixel font, rising and fading
+	static const unsigned short digits[10] = { 0x7B6F, 0x2C97, 0x73E7, 0x73CF, 0x5BC9, 0x79CF, 0x79EF, 0x7249, 0x7BEF, 0x7BCF };
+	for (int i = 0; i < npopups; i++)
+	{
+		const popup *q = &popups[i];
+		float t = q->age / 0.9f, a = t < 0.6f ? 1 : (1 - t) / 0.4f;
+		char text[12];
+		snprintf(text, sizeof text, "%d", q->points);
+		int len = (int)strlen(text), big = q->points >= 1000 ? 2 : 1;
+		float gx = q->x - len * 2 * big, gy = q->y - 4 - t * 14;
+		for (int c = 0; c < len; c++)
+		{
+			unsigned bits = digits[text[c] - '0'];
+			float r = 1, g = 0.9f, b = 0.35f;
+			if (big == 2)   // bosses: rainbow
+			{
+				float h = q->age * 6 + c * 0.8f;
+				r = 0.5f + 0.5f * sinf(h); g = 0.5f + 0.5f * sinf(h + 2.1f); b = 0.5f + 0.5f * sinf(h + 4.2f);
+			}
+			for (int row = 0; row < 5; row++)
+				for (int col = 0; col < 3; col++)
+					if (bits >> (14 - row * 3 - col) & 1)
+					{
+						float px = gx + (c * 4 + col) * big, py = gy + row * big;
+						pixel(px + 1, py + 1, big, 0, 0, 0, a * 0.6f);   // a shadow
+						pixel(px, py, big, r, g, b, a);
+					}
+		}
+	}
 	if (damage_flash > 0)
 	{
 		// red at the edges of the picture
@@ -687,6 +850,23 @@ void effects_draw_decals(void)
 		if (d->kind == D_SCORCH) scorch(d->x, d->y, d->size);
 		else if (d->kind == D_BLOOD) blood(d->x, d->y, d->size);
 		else if (d->kind == D_SCRAP) scrap(d->x, d->y, d->size);
+		else if (d->kind == D_TREAD)
+		{
+			// two tracks either side, each a short dark bar across the way it went
+			float px = -d->dy, py = d->dx, side = d->size * 0.32f;
+			for (int s = -1; s <= 1; s += 2)
+				for (int k = -2; k <= 2; k++)
+				{
+					float o = s * side + k;
+					dpx(d->x + px * o, d->y + py * o, 0.1f, 0.09f, 0.08f, 0.16f);
+				}
+		}
+		else if (d->kind == D_STEP)
+		{
+			dpx(d->x, d->y, 0.1f, 0.09f, 0.08f, 0.35f);
+			dpx(d->x + 1, d->y, 0.1f, 0.09f, 0.08f, 0.35f);
+			dpx(d->x, d->y + 1, 0.1f, 0.09f, 0.08f, 0.25f);
+		}
 		else dirt(d->x, d->y);
 	}
 	ndecals = 0;

@@ -1249,6 +1249,7 @@ void maketbg(i16 num, i16 x, i16 y, i16 g)
 {
 	char count;
 
+	sys_event(SYS_EV_SPAWN, x + (generated[num - 1][2] >> 1), y + (generated[num - 1][3] >> 1), 0);  // PORT: effects
 	graphic[nofs] = graphic2[nofs] = roomspritebuffer + gengraphic[num - 1];
 	graphicsize[nofs] = gengraphicsize[num - 1];
 	graphic[nofs] += g * graphicsize[nofs];

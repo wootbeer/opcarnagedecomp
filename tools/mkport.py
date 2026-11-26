@@ -155,6 +155,10 @@ clearhud:
                   '\t\t}\n', name)
         s = patch(s, '\t\tcount2 = shootrotation * 2 + count - 1;\n\t\tif (count2 < 0) count2 = 15;\n',
                   '\t\tcount2 = sys_shot_dir(shootrotation) + count - 1;  // PORT: was shootrotation * 2 (16-direction aim)\n\t\tif (count2 < 0) count2 = 15;\n\t\tif (count2 > 15) count2 = 0;  // PORT\n', name)
+    # enemies coming out of a spawn tunnel (Sparkles)
+    if name == 'MONSTER.CPP':
+        s = patch(s, 'void maketbg(int num, int x, int y, int g)\n{\n\tchar count;\n\n',
+                  'void maketbg(int num, int x, int y, int g)\n{\n\tchar count;\n\n\tsys_event(SYS_EV_SPAWN, x + (generated[num - 1][2] >> 1), y + (generated[num - 1][3] >> 1), 0);  // PORT: effects\n', name)
     # the mega bomb pickup (it clears the room with a white flash)
     if name == 'MONSTER.CPP':
         s = patch(s, '\tif (sd[num][18] == 23)\n\t\tif (effect == 0)\n\t\t{\n\t\t\teffect = 2;\n\t\t\tfxcounter = 0;\n',

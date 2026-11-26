@@ -559,7 +559,7 @@ static int layers_on(void)
 {
 	return compose_program && sys_videomode == 0x13 && sys_playfield_on
 		&& (settings.fx_decals || settings.fx_shadows || settings.fx_lighting || settings.fx_hitflash
-			|| settings.shimmer || settings.ao);
+			|| settings.shimmer || settings.ao || settings.fx_treads);
 }
 
 // Ambient occlusion: the room's wall rectangles (the game's collision walls),
@@ -642,7 +642,7 @@ static GLuint compose(int wide)
 {
 	// scorch, blood and dirt: kept, added to as they happen
 	glBindFramebuffer(GL_FRAMEBUFFER, layer_decals.fbo);
-	if (effects_room_changed() || decals_clear || !settings.fx_decals)
+	if (effects_room_changed() || decals_clear || (!settings.fx_decals && !settings.fx_treads))
 	{
 		glViewport(0, 0, 320, 200);
 		glClearColor(0, 0, 0, 0);
@@ -679,7 +679,7 @@ static GLuint compose(int wide)
 	glUniform1i(glGetUniformLocation(p, "Decals"), 1);
 	glUniform1i(glGetUniformLocation(p, "Lights"), 2);
 	glUniform1f(glGetUniformLocation(p, "Rows"), wide ? 0.96f : 1.0f);
-	glUniform1f(glGetUniformLocation(p, "UseDecals"), settings.fx_decals ? 1.0f : 0.0f);
+	glUniform1f(glGetUniformLocation(p, "UseDecals"), settings.fx_decals || settings.fx_treads ? 1.0f : 0.0f);
 	glUniform1f(glGetUniformLocation(p, "UseShadows"), settings.fx_shadows ? 1.0f : 0.0f);
 	glUniform1f(glGetUniformLocation(p, "UseLights"), settings.fx_lighting ? 1.0f : 0.0f);
 	glUniform1f(glGetUniformLocation(p, "Ambient"), settings.fx_lighting == LIGHT_DARK ? 0.72f : 1.0f);

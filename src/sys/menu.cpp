@@ -9,7 +9,7 @@
 #include <stdio.h>
 #include <math.h>
 
-enum { PAGE_MAIN, PAGE_REMAP, PAGE_EFFECTS, PAGE_PICTURE, PAGE_ACCESS, PAGE_SOUND, PAGE_CONTROLS };
+enum { PAGE_MAIN, PAGE_REMAP, PAGE_EFFECTS, PAGE_PICTURE, PAGE_ACCESS, PAGE_SOUND, PAGE_CONTROLS, PAGE_MORE };
 
 struct item
 {
@@ -21,7 +21,7 @@ struct item
 	int disabled;
 };
 
-enum { DO_RESUME = 1, DO_REMAP, DO_QUIT, DO_RESET, DO_BACK, DO_EFFECTS, DO_ALL_ON, DO_ALL_OFF, DO_PICTURE, DO_ACCESS, DO_SOUND, DO_CONTROLS };
+enum { DO_RESUME = 1, DO_REMAP, DO_QUIT, DO_RESET, DO_BACK, DO_EFFECTS, DO_ALL_ON, DO_ALL_OFF, DO_PICTURE, DO_ACCESS, DO_SOUND, DO_CONTROLS, DO_MORE };
 
 static int open_state, page, selected;
 static int changed, quit;
@@ -123,6 +123,15 @@ static void build(void)
 		choice("Heavy impacts", &settings.impacts, impact_names, IMPACTS_COUNT);
 		action("Back", DO_BACK);
 	}
+	else if (page == PAGE_MORE)
+	{
+		choice("Electric crackle", &settings.fx_crackle, onoff_names, 2);
+		choice("Score popups", &settings.fx_scores, onoff_names, 2);
+		choice("Tread marks", &settings.fx_treads, onoff_names, 2);
+		choice("Lava bubbles", &settings.fx_lava, onoff_names, 2);
+		choice("Sparkles", &settings.fx_sparkles, onoff_names, 2);
+		action("Back", DO_EFFECTS);
+	}
 	else if (page == PAGE_CONTROLS)
 	{
 		choice("Right stick", &settings.aim_stick, aim_names, AIM_COUNT);
@@ -155,7 +164,7 @@ static void build(void)
 		choice("Lighting", &settings.fx_lighting, light_names, LIGHT_COUNT);
 		choice("Hit flash", &settings.fx_hitflash, onoff_names, 2);
 		choice("Gore and debris", &settings.fx_gore, onoff_names, 2);
-		choice("Electric crackle", &settings.fx_crackle, onoff_names, 2);
+		action("More effects", DO_MORE);
 		action("All On", DO_ALL_ON);
 		action("All Off", DO_ALL_OFF);
 		action("Back", DO_BACK);
@@ -258,11 +267,13 @@ static void activate(item *it)
 	case DO_ACCESS: set_page(PAGE_ACCESS); break;
 	case DO_SOUND: set_page(PAGE_SOUND); break;
 	case DO_CONTROLS: set_page(PAGE_CONTROLS); break;
+	case DO_MORE: set_page(PAGE_MORE); break;
 	case DO_ALL_ON:
 	case DO_ALL_OFF:
 		settings.fx_muzzle = settings.fx_sparks = settings.fx_explosions = settings.fx_shake =
 			settings.fx_damage = settings.rumble = settings.fx_decals = settings.fx_shadows =
-			settings.fx_lighting = settings.fx_hitflash = settings.fx_gore = settings.fx_crackle = it->action == DO_ALL_ON;
+			settings.fx_lighting = settings.fx_hitflash = settings.fx_gore = settings.fx_crackle =
+			settings.fx_scores = settings.fx_treads = settings.fx_lava = settings.fx_sparkles = it->action == DO_ALL_ON;
 		changed = 1;
 		settings_save();
 		break;
@@ -289,7 +300,7 @@ void menu_key(int key)
 	case MENU_RIGHT: adjust(&items[selected], 1); break;
 	case MENU_OK: activate(&items[selected]); break;
 	case MENU_BACK:
-		if (page != PAGE_MAIN) set_page(page == PAGE_REMAP ? PAGE_CONTROLS : PAGE_MAIN);
+		if (page != PAGE_MAIN) set_page(page == PAGE_REMAP ? PAGE_CONTROLS : page == PAGE_MORE ? PAGE_EFFECTS : PAGE_MAIN);
 		else menu_close();
 		break;
 	case MENU_CLOSE: menu_close(); break;
@@ -384,7 +395,7 @@ void menu_draw(int w, int h)
 	draw2d_box((l.x0 + l.x1) / 2, (ptop + pbottom) / 2, (l.x1 - l.x0) / 2 + 8 * l.scale,
 		(pbottom - ptop) / 2, 8 * l.scale, 0.05f, 0.05f, 0.07f, 0.85f);
 	draw2d_text(page == PAGE_MAIN ? "SETTINGS" : page == PAGE_EFFECTS ? "EFFECTS" : page == PAGE_PICTURE ? "PICTURE"
-		: page == PAGE_ACCESS ? "ACCESSIBILITY" : page == PAGE_SOUND ? "SOUND" : page == PAGE_CONTROLS ? "CONTROLS" : "REMAP GAMEPAD", w / 2.0f, l.top - 1.3f * l.row_h,
+		: page == PAGE_ACCESS ? "ACCESSIBILITY" : page == PAGE_SOUND ? "SOUND" : page == PAGE_CONTROLS ? "CONTROLS" : page == PAGE_MORE ? "MORE EFFECTS" : "REMAP GAMEPAD", w / 2.0f, l.top - 1.3f * l.row_h,
 		l.scale + 1, 0, 1, 0.85f, 0.4f, 1);
 	float pad = 8 * l.scale;
 	for (int i = 0; i < nitems; i++)

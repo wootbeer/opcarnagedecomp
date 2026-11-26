@@ -356,8 +356,8 @@ static int last_reverb = -1, last_bass = -1;
 
 static void mix_enhanced(short *out, int n, int volume)
 {
-	static const float feedback[REVERB_COUNT] = { 0, 0.70f, 0.78f, 0.84f };
-	static const float wet[REVERB_COUNT] = { 0, 0.30f, 0.45f, 0.60f };
+	static const float feedback[REVERB_COUNT] = { 0, 0.69f, 0.76f, 0.81f };
+	static const float wet[REVERB_COUNT] = { 0, 0.29f, 0.38f, 0.47f };
 	int rv = settings.reverb;
 	if (rv < 0 || rv >= REVERB_COUNT) rv = 0;
 	if (rv != last_reverb) { reverb_setup(); last_reverb = rv; }
@@ -429,16 +429,27 @@ static void mix_enhanced(short *out, int n, int volume)
 
 		music *= duck;
 		float left = l + bl + music, right = r + br + music;
-		if (rv)
-		{
-			float in = (l + r + (bl + br) * 0.5f) * 0.5f * 0.12f;
-			left += reverb_side(0, in, feedback[rv], 0.3f) * wet[rv];
-			right += reverb_side(1, in, feedback[rv], 0.3f) * wet[rv];
-		}
 		if (settings.bass)
 		{
 			left = shelf_run(0, left) * 0.65f;   // room for the boost
 			right = shelf_run(1, right) * 0.65f;
+		}
+		if (rv)
+		{
+			// the reverb gets no lows or sub: a 12 dB/octave high pass at about
+			// 300 Hz on what goes in, so booms stay tight and the tail stays clean.
+			// Added after the bass boost, so that doesn't fill the tail up either.
+			static float hx[2], hy[2];
+			float in = (l + r + (bl + br) * 0.5f) * 0.5f * 0.12f;
+			for (int k = 0; k < 2; k++)
+			{
+				float y = 0.81f * (hy[k] + in - hx[k]);
+				hx[k] = in;
+				hy[k] = y;
+				in = y;
+			}
+			left += reverb_side(0, in, feedback[rv], 0.3f) * wet[rv];
+			right += reverb_side(1, in, feedback[rv], 0.3f) * wet[rv];
 		}
 		out[i * 2] = (short)(limit(left * trim) * 32767);
 		out[i * 2 + 1] = (short)(limit(right * trim) * 32767);

@@ -31,6 +31,7 @@ void settings_defaults(void)
 	settings.fx_muzzle = settings.fx_sparks = settings.fx_explosions = 0;
 	settings.fx_shake = settings.fx_damage = settings.rumble = 0;
 	settings.fx_decals = settings.fx_shadows = settings.fx_hitflash = settings.fx_gore = settings.fx_crackle = 0;
+	settings.fx_scores = settings.fx_treads = settings.fx_lava = settings.fx_sparkles = 0;
 	settings.fx_lighting = LIGHT_OFF;
 	settings.fx_intensity = INTENSITY_NORMAL;
 	settings.skip_waits = 1;
@@ -56,7 +57,8 @@ static struct { const char *name; int *value; } flags[] = {
 	{ "stereo", &settings.stereo }, { "bass", &settings.bass },
 	{ "fx_decals", &settings.fx_decals }, { "fx_shadows", &settings.fx_shadows },
 	{ "fx_hitflash", &settings.fx_hitflash }, { "fx_gore", &settings.fx_gore },
-	{ "fx_crackle", &settings.fx_crackle }, { "shimmer", &settings.shimmer }, { "ao", &settings.ao }, { "aim16", &settings.aim16 }, { "swap_sticks", &settings.swap_sticks }, { "mouse_aim", &settings.mouse_aim } };
+	{ "fx_crackle", &settings.fx_crackle }, { "fx_scores", &settings.fx_scores }, { "fx_treads", &settings.fx_treads },
+	{ "fx_lava", &settings.fx_lava }, { "fx_sparkles", &settings.fx_sparkles }, { "shimmer", &settings.shimmer }, { "ao", &settings.ao }, { "aim16", &settings.aim16 }, { "swap_sticks", &settings.swap_sticks }, { "mouse_aim", &settings.mouse_aim } };
 #define NFLAGS (int)(sizeof flags / sizeof flags[0])
 
 static void path(char *out, size_t size)

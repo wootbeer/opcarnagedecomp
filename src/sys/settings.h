@@ -59,6 +59,10 @@ struct sys_settings_t
 	int fx_hitflash;     // enemies flash white when hit
 	int fx_gore;         // blood and gibs from flesh enemies, sparks and debris from machines
 	int fx_crackle;      // electric crackle on plasma shots and the health bar
+	int fx_scores;       // score popups where enemies die
+	int fx_treads;       // tanks leave tread marks, walkers footprints
+	int fx_lava;         // bubbles and embers off the lava
+	int fx_sparkles;     // pickups sparkle, enemies arrive in a burst
 	int fx_intensity;    // INTENSITY_*: Carnage: more of everything, recoil, hit stop on big kills
 	int skip_waits;      // any key skips logos and screen waits
 	// Picture
