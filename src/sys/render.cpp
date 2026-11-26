@@ -15,6 +15,11 @@
 // dirt (under the sprites only), the sprites' shadows, and this frame's
 // lights. The filters and bloom then work on that, as on the game's frame.
 //
+// From Descent-GX, made for a 2D game (Picture page): Heat shimmer makes the
+// air ripple above lava and fire (anything strongly red); Ambient occlusion
+// shades the floor softly along the room's walls (the game's own wall
+// rectangles, blurred once per room) and under the sprites.
+//
 // Bloom follows the snprecomp port: what glows is picked by colour (bright,
 // strongly coloured: lava, fire, energy), blurred at two sizes and added
 // around it, more at its edges than over it. Here only colours with red in
@@ -30,6 +35,7 @@
 #include "sys.h"
 #include "settings.h"
 #include "effects.h"
+#include "plat.h"
 #include "CARNAGE.H"
 
 namespace {
@@ -288,7 +294,14 @@ static const char *compose_src =
 	"uniform float UseShadows;\n"
 	"uniform float UseLights;\n"
 	"uniform float Ambient;\n"
+	"uniform sampler2D Occlusion;\n"   // the walls' soft shade, top row at v = 0
+	"uniform float UseAO;\n"
+	"uniform float Shimmer;\n"         // 0 off, else the time in seconds
 	"varying vec2 v_uv;\n"
+	"float hot(vec2 p) {\n"            // lava and fire: strong reds
+	"	vec3 c = texture2D(Game, p).rgb;\n"
+	"	return step(0.35, c.r) * step(c.g * 2.0, c.r) * step(c.b * 2.0, c.r);\n"
+	"}\n"
 	"float glowing(vec3 c) {\n"     // fire and explosions don't cast shadows
 	"	float hi = max(c.r, max(c.g, c.b));\n"
 	"	float lo = min(c.r, min(c.g, c.b));\n"
@@ -297,6 +310,12 @@ static const char *compose_src =
 	"void main() {\n"
 	"	float gy = (1.0 - v_uv.y) * Rows;\n"
 	"	vec2 g = vec2(v_uv.x, gy);\n"
+	"	if (Shimmer > 0.0 && gy < 0.96) {\n"   // hot air rises: look for heat below
+	"		float h = (hot(g) + hot(g + vec2(0.0, 3.0 / 200.0)) + hot(g + vec2(0.0, 7.0 / 200.0)) * 0.8\n"
+	"			+ hot(g + vec2(0.0, 12.0 / 200.0)) * 0.6) / 3.4;\n"
+	"		float px = g.x * 320.0, py = g.y * 200.0;\n"
+	"		g += h * vec2(sin(py * 0.9 + Shimmer * 7.0) * 0.6 / 320.0, cos(px * 0.5 + Shimmer * 5.0) * 0.4 / 200.0);\n"
+	"	}\n"
 	"	vec4 c = texture2D(Game, g);\n"
 	"	if (gy < 0.96) {\n"             // the playfield, not the status line
 	"		float bg = 1.0 - step(0.25, c.a);\n"
@@ -309,6 +328,18 @@ static const char *compose_src =
 	"		if (UseShadows > 0.0) {\n"   // light from the top left
 	"			vec4 s = texture2D(Game, g - vec2(2.0 / 320.0, 3.0 / 200.0));\n"
 	"			c.rgb *= 1.0 - 0.42 * step(0.25, s.a) * bg * (1.0 - glowing(s.rgb));\n"
+	"		}\n"
+	"		if (UseAO > 0.0) {\n"
+	"			float o = texture2D(Occlusion, vec2(v_uv.x, gy)).r;\n"
+	"			float s = 0.0;\n"   // under the sprites: a soft blot down and right
+	"			s += step(0.25, texture2D(Game, g - vec2(1.0 / 320.0, 2.0 / 200.0)).a);\n"
+	"			s += step(0.25, texture2D(Game, g - vec2(3.0 / 320.0, 2.0 / 200.0)).a);\n"
+	"			s += step(0.25, texture2D(Game, g - vec2(-1.0 / 320.0, 2.0 / 200.0)).a);\n"
+	"			s += step(0.25, texture2D(Game, g - vec2(1.0 / 320.0, 4.0 / 200.0)).a);\n"
+	"			s += step(0.25, texture2D(Game, g - vec2(1.0 / 320.0, 0.0)).a);\n"
+	"			s += step(0.25, texture2D(Game, g - vec2(4.0 / 320.0, 4.0 / 200.0)).a);\n"
+	"			s += step(0.25, texture2D(Game, g - vec2(-2.0 / 320.0, 4.0 / 200.0)).a);\n"
+	"			c.rgb *= 1.0 - bg * (0.4 * o + 0.3 * s / 7.0);\n"
 	"		}\n"
 	"		vec4 L = texture2D(Lights, l);\n"
 	"		if (UseLights > 0.0) c.rgb = c.rgb * (Ambient + L.rgb * 1.6) + L.rgb * 0.05;\n"
@@ -331,6 +362,8 @@ static target bloom_level[2], bloom_temp[2];
 static target layer_decals, layer_lights, composed[2];   // composed: 320x200, and 320x192 for Widescreen
 static GLuint compose_program;
 static int decals_clear;
+static GLuint tex_occlusion;   // Ambient occlusion: the walls' soft shade, 320x200
+static unsigned occlusion_hash = 1;
 static GLuint bloom_extract, bloom_copy, bloom_blur;
 static GLint be_source, be_step, bb_step;
 
@@ -382,6 +415,8 @@ void render_setup(void)
 	composed[1] = make_target(320, 192);
 	compose_program = link(compose_src);
 	decals_clear = 1;
+	tex_occlusion = make_texture(320, 200);
+	occlusion_hash = 1;   // remake it
 	bloom_extract = link(bloom_extract_src);
 	bloom_copy = link(bloom_copy_src);
 	bloom_blur = link(bloom_blur_src);
@@ -523,7 +558,82 @@ void render_rect(int w, int h, int *x, int *y, int *vw, int *vh)
 static int layers_on(void)
 {
 	return compose_program && sys_videomode == 0x13 && sys_playfield_on
-		&& (settings.fx_decals || settings.fx_shadows || settings.fx_lighting || settings.fx_hitflash);
+		&& (settings.fx_decals || settings.fx_shadows || settings.fx_lighting || settings.fx_hitflash
+			|| settings.shimmer || settings.ao);
+}
+
+// Ambient occlusion: the room's wall rectangles (the game's collision walls),
+// blurred, as the shade they put on the floor next to them. Made again when
+// the walls change (a new room, a door opening).
+static void update_occlusion(void)
+{
+	unsigned hash = 2166136261u;
+	int n = nofwalls;
+	if (n > 40) n = 40;
+	for (int i = 0; i < n; i++)
+		for (int k = 0; k < 4; k++) hash = (hash ^ (unsigned)(unsigned short)wall[i][k]) * 16777619u;
+	hash ^= (unsigned)n;
+	if (hash == occlusion_hash) return;
+	occlusion_hash = hash;
+
+	static float a[200][320], b[200][320];
+	memset(a, 0, sizeof a);
+	static unsigned char solid[200][320];
+	memset(solid, 0, sizeof solid);
+	for (int i = 0; i < n; i++)
+	{
+		int x1 = wall[i][0], y1 = wall[i][1], x2 = wall[i][2], y2 = wall[i][3];
+		if (x1 > x2) { int t = x1; x1 = x2; x2 = t; }
+		if (y1 > y2) { int t = y1; y1 = y2; y2 = t; }
+		if (x1 < 0) x1 = 0;
+		if (y1 < 0) y1 = 0;
+		if (x2 > 319) x2 = 319;
+		if (y2 > 199) y2 = 199;
+		for (int y = y1; y <= y2; y++)
+			for (int x = x1; x <= x2; x++) { a[y][x] = 1; solid[y][x] = 1; }
+	}
+	// the walls are thin lines along the room's edges: shade by the distance
+	// to the nearest one (a two-pass chamfer distance), fading out over 10 pixels
+	for (int y = 0; y < 200; y++)
+		for (int x = 0; x < 320; x++) b[y][x] = solid[y][x] ? 0 : 1e6f;
+	for (int y = 0; y < 200; y++)
+		for (int x = 0; x < 320; x++)
+		{
+			float d = b[y][x];
+			if (x > 0 && b[y][x - 1] + 1 < d) d = b[y][x - 1] + 1;
+			if (y > 0 && b[y - 1][x] + 1 < d) d = b[y - 1][x] + 1;
+			if (x > 0 && y > 0 && b[y - 1][x - 1] + 1.414f < d) d = b[y - 1][x - 1] + 1.414f;
+			if (x < 319 && y > 0 && b[y - 1][x + 1] + 1.414f < d) d = b[y - 1][x + 1] + 1.414f;
+			b[y][x] = d;
+		}
+	for (int y = 199; y >= 0; y--)
+		for (int x = 319; x >= 0; x--)
+		{
+			float d = b[y][x];
+			if (x < 319 && b[y][x + 1] + 1 < d) d = b[y][x + 1] + 1;
+			if (y < 199 && b[y + 1][x] + 1 < d) d = b[y + 1][x] + 1;
+			if (x < 319 && y < 199 && b[y + 1][x + 1] + 1.414f < d) d = b[y + 1][x + 1] + 1.414f;
+			if (x > 0 && y < 199 && b[y + 1][x - 1] + 1.414f < d) d = b[y + 1][x - 1] + 1.414f;
+			b[y][x] = d;
+		}
+	for (int y = 0; y < 200; y++)
+		for (int x = 0; x < 320; x++)
+		{
+			float f = 1 - b[y][x] / 10;
+			a[y][x] = f > 0 ? f * f : 0;
+		}
+	static uint32_t pix[200 * 320];
+	for (int y = 0; y < 200; y++)
+		for (int x = 0; x < 320; x++)
+		{
+			float o = solid[y][x] ? 0 : a[y][x];
+			unsigned v = (unsigned)(o * 255);
+			pix[y * 320 + x] = 0xFF000000u | v << 16 | v << 8 | v;
+		}
+	glActiveTexture(GL_TEXTURE3);
+	glBindTexture(GL_TEXTURE_2D, tex_occlusion);
+	glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 320, 200, GL_RGBA, GL_UNSIGNED_BYTE, pix);
+	glActiveTexture(GL_TEXTURE0);
 }
 
 // The room's picture with the layers, into composed[wide]; the frame is in
@@ -573,6 +683,14 @@ static GLuint compose(int wide)
 	glUniform1f(glGetUniformLocation(p, "UseShadows"), settings.fx_shadows ? 1.0f : 0.0f);
 	glUniform1f(glGetUniformLocation(p, "UseLights"), settings.fx_lighting ? 1.0f : 0.0f);
 	glUniform1f(glGetUniformLocation(p, "Ambient"), settings.fx_lighting == LIGHT_DARK ? 0.72f : 1.0f);
+	glUniform1i(glGetUniformLocation(p, "Occlusion"), 3);
+	glUniform1f(glGetUniformLocation(p, "UseAO"), settings.ao ? 1.0f : 0.0f);
+	static uint64_t shimmer_start = plat_ticks_us();
+	glUniform1f(glGetUniformLocation(p, "Shimmer"),
+		settings.shimmer ? 0.001f + (float)((plat_ticks_us() - shimmer_start) % 600000000ull) / 1e6f : 0.0f);
+	if (settings.ao) update_occlusion();
+	glActiveTexture(GL_TEXTURE3);
+	glBindTexture(GL_TEXTURE_2D, tex_occlusion);
 	glActiveTexture(GL_TEXTURE1);
 	glBindTexture(GL_TEXTURE_2D, layer_decals.tex);
 	glActiveTexture(GL_TEXTURE2);

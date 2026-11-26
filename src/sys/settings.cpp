@@ -38,6 +38,7 @@ void settings_defaults(void)
 	settings.bloom = BLOOM_OFF;
 	settings.color = COLOR_DEFAULT;
 	settings.brightness = 100;
+	settings.shimmer = settings.ao = 0;
 	settings.reduce_flash = settings.reduce_motion = 0;
 	settings.more_voices = settings.stereo = settings.bass = 0;
 	settings.impacts = IMPACTS_OFF;
@@ -55,7 +56,7 @@ static struct { const char *name; int *value; } flags[] = {
 	{ "stereo", &settings.stereo }, { "bass", &settings.bass },
 	{ "fx_decals", &settings.fx_decals }, { "fx_shadows", &settings.fx_shadows },
 	{ "fx_hitflash", &settings.fx_hitflash }, { "fx_gore", &settings.fx_gore },
-	{ "fx_crackle", &settings.fx_crackle }, { "aim16", &settings.aim16 }, { "swap_sticks", &settings.swap_sticks }, { "mouse_aim", &settings.mouse_aim } };
+	{ "fx_crackle", &settings.fx_crackle }, { "shimmer", &settings.shimmer }, { "ao", &settings.ao }, { "aim16", &settings.aim16 }, { "swap_sticks", &settings.swap_sticks }, { "mouse_aim", &settings.mouse_aim } };
 #define NFLAGS (int)(sizeof flags / sizeof flags[0])
 
 static void path(char *out, size_t size)

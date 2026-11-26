@@ -66,6 +66,8 @@ struct sys_settings_t
 	int bloom;           // BLOOM_*
 	int color;           // COLOR_*
 	int brightness;      // percent
+	int shimmer;         // heat haze over lava and fire
+	int ao;              // ambient occlusion: soft shade along walls and under sprites
 	// Sound, all off by Default
 	int more_voices;     // 8 voices; sounds ring out instead of cutting each other off
 	int stereo;          // sounds come from where they happen

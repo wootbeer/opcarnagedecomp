@@ -89,6 +89,8 @@ F10, Start on a gamepad, or MENU on the touch controls opens the settings. The g
   - Bloom: a glow around lava, fire and other bright warm colours. Off, Low, Medium, High or Very high
   - Color: Default, Vivid, Warm, Cool, Cinematic, Muted, or By sector (a different look for each sector)
   - Brightness
+  - Heat shimmer: the air ripples above lava and fire
+  - Ambient occlusion: soft shade along the walls and under the sprites
 - Accessibility: Reduce flashing (softer screen flashes and glows, no damage flash) and Reduce motion (no shake or shockwave rings)
 - Controls:
   - Right stick: Aim (fire with a button), Aim and fire, or Off. The original had no right stick, so Aim is on by Default

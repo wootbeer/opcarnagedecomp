@@ -106,6 +106,8 @@ static void build(void)
 		choice("Bloom", &settings.bloom, bloom_names, BLOOM_COUNT);
 		choice("Color", &settings.color, color_names, COLOR_COUNT);
 		number("Brightness", &settings.brightness, 50, 10, 11);
+		choice("Heat shimmer", &settings.shimmer, onoff_names, 2);
+		choice("Ambient occlusion", &settings.ao, onoff_names, 2);
 		action("Back", DO_BACK);
 	}
 	else if (page == PAGE_SOUND)
