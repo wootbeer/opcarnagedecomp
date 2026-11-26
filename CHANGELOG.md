@@ -8,6 +8,7 @@ Unreleased
 - More effects: Wall marks (bullet holes, scorch from fire, lighter scorch from plasma) and Shell casings. Off by Default
 - Widescreen: the weapon name and health bar get the same drop shadow as the rest of the status line
 - Lava glow colours the enemies a little less
+- Effects pages regrouped: Bloom, Heat shimmer and Ambient occlusion moved there from Picture; marks and small extras on More effects. Shots no longer shake the screen
 - HUD setting: Minimal, like gotandroid. Health on top (with Electric crackle), then weapon and ammo, lives and bombs, the power-up, small in the top left; the score in the top right
 - Controls: Left and Right stick sensitivity
 - About page in the settings. Version 0.3.0 (Android reads its version from src/sys/version.h)
@@ -39,7 +40,7 @@ Unreleased
 - Flesh enemies throw more blood about when hit
 - The mega bomb's second shockwave starts a moment later but is faster, catching up with the first
 - Machines leave more debris, and big ones throw bigger bits farther, past their crater. The bits stay on the floor as scrap
-- Effects Intensity: Normal or Carnage (more of everything, recoil, a hit stop on big kills)
+- Effects Intensity: Normal or Carnage (more of everything, a hit stop on big kills)
 - Gamepad: A, B and Start resume from the pause screen. Fixed Select opening the settings and closing them straight away
 - Gamepad in menus: A and Start always confirm, B always goes back, in the game's menus and the settings
 - Gamepad: Select opens the settings, Start is Esc (the game's own menus) and can be remapped, Pause moved to the left stick click. Fixed the settings flickering open and shut when closed with the same button

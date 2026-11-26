@@ -88,7 +88,6 @@ double effects_clock(void)
 	return clock_s;
 }
 static float quake;   // seconds of the mega bomb's long shake left
-static float recoil_x, recoil_y;   // Carnage: the picture kicks back from each shot
 static float damage_flash;
 static float rumble_strength;
 static int rumble_ms;
@@ -261,12 +260,6 @@ static void handle(const event &e)
 	switch (e.type)
 	{
 	case SYS_EV_FIRE:
-		if (settings.fx_intensity == INTENSITY_CARNAGE && settings.fx_shake && !settings.reduce_motion)
-		{
-			const float *d = dir8[e.value & 7];
-			recoil_x = -d[0] * 1.2f;
-			recoil_y = -d[1] * 1.2f;
-		}
 		if (settings.fx_muzzle)
 		{
 			const float *d = dir8[e.value & 7];
@@ -635,9 +628,6 @@ void effects_update(float dt)
 		float angle = frand(0, 6.2832f);
 		shake_x = cosf(angle) * shake_amount;
 		shake_y = sinf(angle) * shake_amount;
-		float k = expf(-dt * 22);
-		recoil_x *= k;
-		recoil_y *= k;
 	}
 	damage_flash -= dt / 0.35f;
 	if (damage_flash < 0) damage_flash = 0;
@@ -650,8 +640,8 @@ void effects_update(float dt)
 
 void effects_shake(float *dx, float *dy)
 {
-	*dx = settings.fx_shake ? shake_x + recoil_x : 0;
-	*dy = settings.fx_shake ? shake_y + recoil_y : 0;
+	*dx = settings.fx_shake ? shake_x : 0;
+	*dy = settings.fx_shake ? shake_y : 0;
 }
 
 float effects_rumble(int *ms)

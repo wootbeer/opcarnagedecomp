@@ -85,25 +85,32 @@ F10, Select (Back) on a gamepad, or MENU on the touch controls opens the setting
 - Share log (Android): sends the game's log, to help fix problems on your phone. Also on the app icon's long-press menu, and offered after a crash
 - Cheats: God mode, Unlimited ammo, Unlimited bombs, Always power weapons, Always triple, Always shield, Always killer. All off by Default. They can be on together
 - Screen rate (Android, on screens that can change): Default lets the phone pick, or pick one of the rates the screen has (60 Hz saves battery on 90 and 120 Hz phones)
-- Effects: muzzle flash, sparks, explosions (smoke, shockwave rings and glow), screen shake, damage flash and rumble. All off by Default
-  - Intensity: Normal or Carnage. Carnage makes more particles and longer smoke, shakes and rumbles harder, kicks the picture back a little with every shot, and holds the game still for a moment when a big enemy dies. Off with Reduce motion where it moves the picture
-  - Scorch and blood: explosions, blood and hits leave scorch marks, blood and dirt on the floor, under the sprites. They stay until you leave the room
-  - Shadows: sprites cast a shadow on the floor and walls
+- Effects (all off by Default):
+  - Intensity: Normal or Carnage. Carnage makes more particles and longer smoke, shakes and rumbles harder, and holds the game still for a moment when a big enemy dies
+  - Screen shake, Rumble, Damage flash
   - Hit flash: enemies flash white when your shots hit them
-  - Gore and debris: flesh enemies bleed when hit and burst into blood and gibs when they die; machines throw sparks and metal bits. Gibs and bits leave blood and dirt where they land
-  - More effects: Electric crackle, Score popups (points float up where enemies die, big flashing gold for bosses), Tread marks (tanks leave tracks, walkers footprints), Lava bubbles, Sparkles (pickups sparkle). These are from Hyper Princess Pitch. Also Wall marks (bullet holes, scorch from fire, lighter scorch from plasma) and Shell casings (the cannon throws out casings that stay on the floor)
-  - Electric crackle: little pixel arcs flicker around plasma shots and the super plasma beam, and along the health bar
-  - Moving shadows: explosions and shots throw the sprites' shadows away from them
-  - Lava glow: lava and fire light up the floor and things around them, flickering a little
-  - Surface relief: light picks out the bumps and edges of floors and walls
+  - Muzzle flash, Sparks, Explosions (smoke, shockwave rings and glow)
+  - Gore and debris: flesh enemies bleed when hit and burst into blood and gibs when they die; machines throw sparks and metal bits
   - Lighting: Off, On or Dark. Shots, muzzle flashes and explosions light up the room. Dark makes the rooms darker so the light stands out, with a little light around the player
+  - Shadows: sprites cast a shadow on the floor and walls
+  - Moving shadows: explosions and shots throw the sprites' shadows away from them
+  - Ambient occlusion: soft shade on the floor below and right of the walls and under the sprites, the way the game's own art is lit
+  - Surface relief: light picks out the bumps and edges of floors and walls
+  - Bloom: a glow around lava, fire and other bright warm colours. Off, Low, Medium, High or Very high
+  - Lava glow: lava and fire light up the floor and things around them, flickering a little
+  - Heat shimmer: the air ripples above lava and fire
+- More effects (all off by Default):
+  - Scorch and blood: explosions, blood and hits leave scorch marks, blood and dirt on the floor. They stay until you leave the room
+  - Wall marks: bullet holes, scorch from fire, lighter scorch from plasma
+  - Shell casings: the cannon throws out casings that stay on the floor
+  - Tread marks: tanks leave tracks, walkers footprints
+  - Score popups: points float up where enemies die, big flashing gold for bosses
+  - Electric crackle: little pixel arcs flicker around plasma shots and the super plasma beam, and along the health bar
+  - Lava bubbles, Sparkles (pickups sparkle)
 - Picture:
   - Screen filter: Off, LCD, CRT, CRT curved, Scanlines or Smooth (xBR)
-  - Bloom: a glow around lava, fire and other bright warm colours. Off, Low, Medium, High or Very high
   - Color: Default, Vivid, Warm, Cool, Cinematic, Muted, or By sector (a different look for each sector)
   - Brightness
-  - Heat shimmer: the air ripples above lava and fire
-  - Ambient occlusion: soft shade on the floor below and right of the walls and under the sprites, the way the game's own art is lit
 - Accessibility: Reduce flashing (softer screen flashes and glows, no damage flash) and Reduce motion (no shake or shockwave rings)
 - Controls:
   - Right stick: Aim (fire with a button), Aim and fire, or Off. The original had no right stick, so Aim is on by Default

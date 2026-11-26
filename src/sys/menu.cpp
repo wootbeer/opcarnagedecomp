@@ -145,11 +145,8 @@ static void build(void)
 	else if (page == PAGE_PICTURE)
 	{
 		choice("Screen filter", &settings.screen_filter, filter_names, FILTER_COUNT);
-		choice("Bloom", &settings.bloom, bloom_names, BLOOM_COUNT);
 		choice("Color", &settings.color, color_names, COLOR_COUNT);
 		number("Brightness", &settings.brightness, 50, 10, 11);
-		choice("Heat shimmer", &settings.shimmer, onoff_names, 2);
-		choice("Ambient occlusion", &settings.ao, onoff_names, 2);
 		action("Back", DO_BACK);
 	}
 	else if (page == PAGE_SOUND)
@@ -168,13 +165,16 @@ static void build(void)
 	}
 	else if (page == PAGE_MORE)
 	{
-		choice("Electric crackle", &settings.fx_crackle, onoff_names, 2);
-		choice("Score popups", &settings.fx_scores, onoff_names, 2);
-		choice("Tread marks", &settings.fx_treads, onoff_names, 2);
-		choice("Lava bubbles", &settings.fx_lava, onoff_names, 2);
-		choice("Sparkles", &settings.fx_sparkles, onoff_names, 2);
+		// marks left behind
+		choice("Scorch and blood", &settings.fx_decals, onoff_names, 2);
 		choice("Wall marks", &settings.fx_wallmarks, onoff_names, 2);
 		choice("Shell casings", &settings.fx_casings, onoff_names, 2);
+		choice("Tread marks", &settings.fx_treads, onoff_names, 2);
+		// little extras
+		choice("Score popups", &settings.fx_scores, onoff_names, 2);
+		choice("Electric crackle", &settings.fx_crackle, onoff_names, 2);
+		choice("Lava bubbles", &settings.fx_lava, onoff_names, 2);
+		choice("Sparkles", &settings.fx_sparkles, onoff_names, 2);
 		action("Back", DO_BACK);
 	}
 	else if (page == PAGE_ABOUT)
@@ -219,20 +219,25 @@ static void build(void)
 	else if (page == PAGE_EFFECTS)
 	{
 		choice("Intensity", &settings.fx_intensity, intensity_names, INTENSITY_COUNT);
+		// feel
+		choice("Screen shake", &settings.fx_shake, onoff_names, 2);
+		choice("Rumble", &settings.rumble, onoff_names, 2);
+		choice("Damage flash", &settings.fx_damage, onoff_names, 2);
+		choice("Hit flash", &settings.fx_hitflash, onoff_names, 2);
+		// shots and blasts
 		choice("Muzzle flash", &settings.fx_muzzle, onoff_names, 2);
 		choice("Sparks", &settings.fx_sparks, onoff_names, 2);
 		choice("Explosions", &settings.fx_explosions, onoff_names, 2);
-		choice("Screen shake", &settings.fx_shake, onoff_names, 2);
-		choice("Damage flash", &settings.fx_damage, onoff_names, 2);
-		choice("Rumble", &settings.rumble, onoff_names, 2);
-		choice("Scorch and blood", &settings.fx_decals, onoff_names, 2);
-		choice("Shadows", &settings.fx_shadows, onoff_names, 2);
-		choice("Lighting", &settings.fx_lighting, light_names, LIGHT_COUNT);
-		choice("Moving shadows", &settings.fx_dynshadows, onoff_names, 2);
-		choice("Lava glow", &settings.fx_roomglow, onoff_names, 2);
-		choice("Surface relief", &settings.fx_relief, onoff_names, 2);
-		choice("Hit flash", &settings.fx_hitflash, onoff_names, 2);
 		choice("Gore and debris", &settings.fx_gore, onoff_names, 2);
+		// light and shade
+		choice("Lighting", &settings.fx_lighting, light_names, LIGHT_COUNT);
+		choice("Shadows", &settings.fx_shadows, onoff_names, 2);
+		choice("Moving shadows", &settings.fx_dynshadows, onoff_names, 2);
+		choice("Ambient occlusion", &settings.ao, onoff_names, 2);
+		choice("Surface relief", &settings.fx_relief, onoff_names, 2);
+		choice("Bloom", &settings.bloom, bloom_names, BLOOM_COUNT);
+		choice("Lava glow", &settings.fx_roomglow, onoff_names, 2);
+		choice("Heat shimmer", &settings.shimmer, onoff_names, 2);
 		action("More effects", DO_MORE);
 		action("All On", DO_ALL_ON);
 		action("All Off", DO_ALL_OFF);
@@ -366,7 +371,8 @@ static void activate(item *it)
 			settings.fx_lighting = settings.fx_hitflash = settings.fx_gore = settings.fx_crackle =
 			settings.fx_dynshadows = settings.fx_roomglow = settings.fx_relief =
 			settings.fx_scores = settings.fx_treads = settings.fx_lava = settings.fx_sparkles =
-			settings.fx_wallmarks = settings.fx_casings = it->action == DO_ALL_ON;
+			settings.fx_wallmarks = settings.fx_casings = settings.shimmer = settings.ao = it->action == DO_ALL_ON;
+		settings.bloom = it->action == DO_ALL_ON ? BLOOM_MEDIUM : BLOOM_OFF;
 		changed = 1;
 		settings_save();
 		break;
