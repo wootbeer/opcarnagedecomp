@@ -149,7 +149,7 @@ static void dip_music(float to)
 // From the game's effects events (sys_event), on the game thread
 void sound_event(int type, int x, int value)
 {
-	if (type != SYS_EV_FIRE && type != SYS_EV_HURT && type != SYS_EV_DEATH && type != SYS_EV_HITBOX && type != SYS_EV_ROOM && type != SYS_EV_NUKE)
+	if (type != SYS_EV_FIRE && type != SYS_EV_HURT && type != SYS_EV_DEATH && type != SYS_EV_ROOM && type != SYS_EV_NUKE)
 		sys_sound_at(x);
 	if (!settings.impacts || !device) return;
 	// Carnage: louder and longer

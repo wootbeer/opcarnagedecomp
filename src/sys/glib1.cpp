@@ -4,6 +4,7 @@
 
 #include "sys.h"
 #include "CARNAGE.H"
+#include "settings.h"
 
 i16 error = 0;
 u16 screen1seg = 0;
@@ -11,8 +12,33 @@ u16 screen2seg = 0;
 
 unsigned char sys_pages[64000 + 65536];
 
-// PORT: which frame page pixels are sprites, not background (see sys_vram_mask)
+// PORT: which frame page pixels are sprites, not background (see sys_vram_mask):
+// 1 a sprite, 2 a sprite that was just hit (Hit flash)
 static unsigned char page1_mask[65536];
+
+// PORT: Hit flash. The sprites just hit, and for how many more frames their
+// drawings are marked; a sprite is known by being drawn where sd[] says it is
+static int flash_index[4], flash_frames[4];
+
+void sys_hit_flash(int index)
+{
+	if (!settings.fx_hitflash) return;
+	int slot = 0;
+	for (int i = 0; i < 4; i++)
+	{
+		if (flash_frames[i] > 0 && flash_index[i] == index) { slot = i; break; }
+		if (flash_frames[i] < flash_frames[slot]) slot = i;
+	}
+	flash_index[slot] = index;
+	flash_frames[slot] = 2;
+}
+
+static unsigned char sprite_mark(i16 x, i16 y)
+{
+	for (int i = 0; i < 4; i++)
+		if (flash_frames[i] > 0 && sd[flash_index[i]][9] == x && sd[flash_index[i]][10] == y) return 2;
+	return 1;
+}
 
 // 64 KB segment window helpers
 static unsigned char *page1(void) { return sys_pages; }
@@ -63,6 +89,7 @@ void flipscreen(void)
 {
 	memcpy(sys_vram, page1(), 64000);
 	memcpy(sys_vram_mask, page1_mask, 64000);  // PORT: layers
+	for (int i = 0; i < 4; i++) if (flash_frames[i] > 0) flash_frames[i]--;  // PORT: hit flash
 	sys_frame_shown();  // PORT: Carnage's hit stop
 }
 
@@ -71,7 +98,7 @@ void flipscreen(void)
 // offset and `loffs` to the source after each row. dh counts down as a byte
 // (0 means 256 rows), cl as a 16-bit counter set from dl, as in the asm.
 static void blit(unsigned char *seg, u16 di, const unsigned char *si, u16 skip, u16 loffs,
-	unsigned char width2, unsigned char height2)
+	unsigned char width2, unsigned char height2, unsigned char mark = 1)
 {
 	unsigned char dh = height2;
 	unsigned char *mask = seg == page1() ? page1_mask : NULL;  // PORT: layers
@@ -81,7 +108,7 @@ static void blit(unsigned char *seg, u16 di, const unsigned char *si, u16 skip, 
 		do
 		{
 			unsigned char al = *si++;
-			if (al) { seg[di] = al; if (mask) mask[di] = 1; }
+			if (al) { seg[di] = al; if (mask) mask[di] = mark; }
 			di++;
 		} while (--cx != 0);
 		di += skip;
@@ -142,7 +169,8 @@ static void sprite(unsigned char *seg, char far *buffer, i16 x, i16 y, i16 ymax,
 
 		u16 di = y2 * 320 + x2;
 		u16 skip = (u16)((unsigned char)splitterval * 320 + 320 - width2);
-		blit(seg, di, (const unsigned char *)buffer + goffs, skip, loffs, width2, height2);
+		blit(seg, di, (const unsigned char *)buffer + goffs, skip, loffs, width2, height2,
+			seg == page1() ? sprite_mark(x, y) : 1);  // PORT: hit flash
 	}
 }
 

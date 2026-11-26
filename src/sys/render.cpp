@@ -280,7 +280,7 @@ static const char *hud_src =
 // Layers: put the room's picture together. Texture rows: the game's frame has
 // the top at v = 0, the layers drawn with draw2d have it at v = 1.
 static const char *compose_src =
-	"uniform sampler2D Game;\n"     // alpha: 1 where a sprite is
+	"uniform sampler2D Game;\n"     // alpha: 0 background, 0.5 a sprite, 1 a sprite flashing (hit)
 	"uniform sampler2D Decals;\n"   // premultiplied
 	"uniform sampler2D Lights;\n"
 	"uniform float Rows;\n"         // how much of the frame: 1, or 0.96 without the status line
@@ -299,7 +299,7 @@ static const char *compose_src =
 	"	vec2 g = vec2(v_uv.x, gy);\n"
 	"	vec4 c = texture2D(Game, g);\n"
 	"	if (gy < 0.96) {\n"             // the playfield, not the status line
-	"		float bg = 1.0 - c.a;\n"
+	"		float bg = 1.0 - step(0.25, c.a);\n"
 	"		vec2 l = vec2(v_uv.x, 1.0 - gy);\n"
 	"		if (UseDecals > 0.0) {\n"
 	"			vec4 d = texture2D(Decals, l);\n"
@@ -308,11 +308,11 @@ static const char *compose_src =
 	"		}\n"
 	"		if (UseShadows > 0.0) {\n"   // light from the top left
 	"			vec4 s = texture2D(Game, g - vec2(2.0 / 320.0, 3.0 / 200.0));\n"
-	"			c.rgb *= 1.0 - 0.42 * s.a * bg * (1.0 - glowing(s.rgb));\n"
+	"			c.rgb *= 1.0 - 0.42 * step(0.25, s.a) * bg * (1.0 - glowing(s.rgb));\n"
 	"		}\n"
 	"		vec4 L = texture2D(Lights, l);\n"
 	"		if (UseLights > 0.0) c.rgb = c.rgb * (Ambient + L.rgb * 1.6) + L.rgb * 0.05;\n"
-	"		c.rgb = mix(c.rgb, vec3(1.0), min(L.a, 1.0) * c.a);\n"   // hit flash, on the sprites only
+	"		c.rgb = mix(c.rgb, vec3(1.0), 0.85 * step(0.75, c.a));\n"   // hit flash: only the sprite that was hit
 
 	"	}\n"
 	"	gl_FragColor = vec4(min(c.rgb, vec3(1.0)), 1.0);\n"
@@ -557,14 +557,6 @@ static GLuint compose(int wide)
 		effects_draw_lights();
 		draw2d_end();
 	}
-	if (settings.fx_hitflash)
-	{
-		glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_TRUE);   // the hit flash in the alpha
-		draw2d_begin(320, 200);
-		draw2d_additive(1);
-		effects_draw_flashes();
-		draw2d_end();
-	}
 	glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
 
 	const target &to = composed[wide ? 1 : 0];
@@ -663,7 +655,7 @@ void render_game(int w, int h)
 	{
 		sys_draw_graphics(pix_graphics, 320, SYS_RGBA);
 		for (int i = 0; i < 64000; i++)
-			if (!sys_vram_mask[i]) pix_graphics[i] &= 0x00FFFFFF;   // alpha: the sprites
+			pix_graphics[i] = (pix_graphics[i] & 0x00FFFFFF) | (sys_vram_mask[i] == 0 ? 0 : sys_vram_mask[i] == 1 ? 0x80000000u : 0xFF000000u);   // alpha: the sprites
 		glActiveTexture(GL_TEXTURE0);
 		glBindTexture(GL_TEXTURE_2D, tex_graphics);
 		glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 320, 200, GL_RGBA, GL_UNSIGNED_BYTE, pix_graphics);

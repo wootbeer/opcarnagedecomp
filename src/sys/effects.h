@@ -32,8 +32,5 @@ void effects_draw_crackle(float ox, float oy, float sx, float sy, int shots, int
 
 // this frame's lights, added up on black
 void effects_draw_lights(void);
-// the hit flash: white boxes over the sprites just hit (render.cpp keeps them
-// in the light layer's alpha)
-void effects_draw_flashes(void);
 
 #endif

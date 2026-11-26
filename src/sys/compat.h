@@ -75,7 +75,6 @@ enum
 	SYS_EV_DEATH,      // player died
 	SYS_EV_BOMB,       // scatter bomb released
 	SYS_EV_ROOM,       // a new room is being set up (value: its number)
-	SYS_EV_HITBOX,     // the sprite just hit: x, y its corner, value width << 8 | height
 	SYS_EV_KILL,       // an enemy blown up: x, y its middle, value how (25 = blood) | width << 8 | points << 16
 	SYS_EV_NUKE        // the mega bomb picked up: x, y the player
 };
@@ -99,6 +98,10 @@ void sys_sound_replaced(u16 soundnum);
 int sys_aim_dir(void);
 int sys_aim_fires(void);
 int sys_shot_dir(int shootrotation);
+
+// Hit flash: sprite sd[index] was hit; its next couple of drawings are
+// marked to flash white (glib1.cpp)
+void sys_hit_flash(int index);
 
 // Widescreen: on while the game shows its rooms with the status line at the
 // bottom (statusline() was drawn), off when a full screen picture or a cleared

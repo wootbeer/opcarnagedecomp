@@ -69,11 +69,6 @@ static void add_decal(int kind, float x, float y, float size)
 	decals[ndecals++] = { kind, x, y, size };
 }
 
-// Hit flash: the sprites just hit
-struct flash { float x, y, w, h, age; };
-static flash flashes[16];
-static int nflashes;
-
 static float shake_amount, shake_x, shake_y;
 static float quake;   // seconds of the mega bomb's long shake left
 static float recoil_x, recoil_y;   // Carnage: the picture kicks back from each shot
@@ -129,11 +124,13 @@ static void sparks(float x, float y, int n, float speed, float life)
 	}
 }
 
-static void ring(float x, float y, float from, float to, float life, float a)
+// delay: seconds before it starts
+static void ring(float x, float y, float from, float to, float life, float a, float delay = 0)
 {
 	if (settings.reduce_motion) return;   // no shockwaves
 	particle *p = spawn(P_RING, x, y, life);
 	if (!p) return;
+	p->age = -delay;
 	p->size = from;
 	p->grow = to - from;
 	p->r = 1; p->g = 0.85f; p->b = 0.6f; p->a = a;
@@ -296,10 +293,6 @@ static void handle(const event &e)
 		if (!flesh && rand() % 3 == 0) add_decal(D_DIRT, x, y, 4);
 		break;
 	}
-	case SYS_EV_HITBOX:
-		if (settings.fx_hitflash && nflashes < 16)
-			flashes[nflashes++] = { x, y, (float)(e.value >> 8), (float)(e.value & 255), 0 };
-		break;
 	case SYS_EV_KILL:
 	{
 		int how = e.value & 255, flesh = how == 25, boss = how == 99, points = e.value >> 16;
@@ -323,7 +316,8 @@ static void handle(const event &e)
 				mist(P_EMBER, x, y, (int)(24 * big), 90, 1, 0.6f, 0.2f);
 				mist(P_MIST, x, y, (int)(20 * big), 45, 0.4f, 0.38f, 0.36f);
 				// the bits fly past the crater big machines leave, and are bigger
-				chunks(P_DEBRIS, x, y, (int)(14 * big + w / 3), 5.5f * (w + 12), w / 12);
+				int bits = w > 30 ? (int)(14 * big + w / 3) : (int)(10 + w / 4);   // small robots a few less
+				chunks(P_DEBRIS, x, y, bits, 5.5f * (w + 12), w / 12);
 				glow(x, y, 10 * big, 0.12f, 1, 0.85f, 0.5f, 0.8f);
 				smoke(x, y, (int)(4 * big), 14 * big);
 			}
@@ -404,8 +398,11 @@ static void handle(const event &e)
 		// behind it, from the player across the whole room
 		if (settings.fx_explosions)
 		{
-			ring(x, y, 10, 420, 0.9f, 0.9f);
-			ring(x, y, 5, 300, 1.3f, 0.6f);
+			// two shockwaves: the second starts a moment later but is faster,
+			// catches the first about 215 pixels out, where they add up, and
+			// goes on ahead; and a slow faint one behind
+			ring(x, y, 10, 420, 1.1f, 0.9f);
+			ring(x, y, 10, 420, 0.8f, 0.8f, 0.15f);
 			ring(x, y, 0, 200, 1.8f, 0.4f);
 			glow(x, y, 120, 0.7f, 1, 0.9f, 0.7f, 0.9f);
 			glow(x, y, 60, 1.2f, 1, 0.55f, 0.2f, 0.8f);
@@ -459,13 +456,6 @@ void effects_update(float dt)
 		parts[n++] = *p;
 	}
 	nparts = n;
-	n = 0;
-	for (int i = 0; i < nflashes; i++)
-	{
-		flashes[i].age += dt;
-		if (flashes[i].age < 0.08f) flashes[n++] = flashes[i];
-	}
-	nflashes = n;
 
 	shake_amount *= expf(-dt * 8);
 	if (quake > 0)
@@ -526,6 +516,7 @@ void effects_draw(int x, int y, int vw, int vh, int w, int h)
 		for (int i = 0; i < nparts; i++)
 		{
 			const particle *p = &parts[i];
+			if (p->age < 0) continue;   // not started yet
 			float t = p->age / p->life, fade = 1 - t;
 			float px = ox + p->x * sx, py = oy + p->y * sy, r = (p->size + p->grow * t) * sr;
 			switch (p->kind)
@@ -739,17 +730,6 @@ void effects_draw_lights(void)
 		draw2d_dot(sd[0][9] + sd[0][2] / 2.0f, sd[0][10] + sd[0][3] / 2.0f, 45, 1, 1, 0.95f, 0.85f, 0.18f);
 }
 
-// The hit flash, into the alpha of the light layer: how white the sprites
-// there turn
-void effects_draw_flashes(void)
-{
-	for (int i = 0; i < nflashes; i++)
-	{
-		const flash *f = &flashes[i];
-		float a = 1 - f->age / 0.08f;
-		draw2d_box(f->x + f->w / 2, f->y + f->h / 2, f->w / 2, f->h / 2, 0, 1, 1, 1, a);
-	}
-}
 
 // ---- Electric crackle ----------------------------------------------------------
 
