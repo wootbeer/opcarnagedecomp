@@ -282,7 +282,7 @@ void blowup(char count, char type)
 	char count2, extra2;
 
 	sys_event(SYS_EV_KILL, sd[count][9] + (sd[count][2] >> 1), sd[count][10] + (sd[count][3] >> 1),
-		sd[count][45] | (sd[count][2] << 8));  // PORT: effects (how it blows up, and its width)
+		sd[count][45] | (sd[count][2] << 8) | ((i32)sd[count][44] << 16));  // PORT: effects (how it blows up, its width, its points)
 	if (sd[count][38] != 0) sd[sd[count][38]][8] = 1;
 
 	if (sd[count][42] != 0)

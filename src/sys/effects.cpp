@@ -28,7 +28,10 @@ void sys_event(int type, int x, int y, int value)
 
 // ---- particles ----
 
-enum { P_GLOW, P_SPARK, P_SMOKE, P_RING, P_BLOOD, P_LIGHT, P_GIB, P_DEBRIS };
+enum { P_GLOW, P_SPARK, P_SMOKE, P_RING, P_BLOOD, P_LIGHT, P_GIB, P_DEBRIS, P_MIST, P_EMBER };
+// Blood, gibs, debris, sparks, mist and embers are drawn as the game's own
+// pixels. P_MIST: a faint fine spray (blood, dust); P_EMBER: faint glowing
+// specks.
 // P_LIGHT: for Lighting only, not drawn. P_GIB and P_DEBRIS leave blood or
 // dirt where they land.
 
@@ -161,6 +164,23 @@ static void chunks(int kind, float x, float y, int n, float speed)
 	}
 }
 
+// A fine spray: many faint single pixels drifting out and settling.
+// kind P_MIST (blood, dust) or P_EMBER (glowing)
+static void mist(int kind, float x, float y, int n, float speed, float r, float g, float b)
+{
+	for (int i = 0; i < n; i++)
+	{
+		particle *p = spawn(kind, x + frand(-2, 2), y + frand(-2, 2), frand(0.35f, 0.9f));
+		if (!p) return;
+		float angle = frand(0, 6.2832f), v = frand(speed * 0.1f, speed);
+		p->vx = cosf(angle) * v;
+		p->vy = sinf(angle) * v - (kind == P_EMBER ? 8 : 0);   // embers rise a little
+		float k = frand(0.8f, 1.1f);
+		p->r = r * k; p->g = g * k; p->b = b * k;
+		p->a = kind == P_EMBER ? frand(0.4f, 0.8f) : frand(0.25f, 0.45f);
+	}
+}
+
 static void smoke(float x, float y, int n, float size)
 {
 	for (int i = 0; i < n; i++)
@@ -228,13 +248,16 @@ static void handle(const event &e)
 		{
 			if (flesh)
 			{
-				spurt(x, y, dx, dy, 9, 70);
+				spurt(x, y, dx, dy, 7, 70);
+				mist(P_MIST, x + dx * 2, y + dy * 2, 12, 45, 0.55f, 0.02f, 0.02f);
 				add_decal(D_BLOOD, x + dx * 5, y + dy * 5, 0.4f);
 			}
 			else
 			{
-				sparks(x, y, 8, 150, 0.3f);
+				sparks(x, y, 7, 150, 0.3f);
 				chunks(P_DEBRIS, x, y, 2, 50);
+				mist(P_EMBER, x, y, 6, 70, 1, 0.65f, 0.25f);
+				mist(P_MIST, x, y, 6, 35, 0.45f, 0.43f, 0.4f);
 				glow(x, y, 4, 0.05f, 1, 0.95f, 0.75f, 0.7f);
 			}
 		}
@@ -248,26 +271,35 @@ static void handle(const event &e)
 		break;
 	case SYS_EV_KILL:
 	{
-		int flesh = (e.value & 255) == 25, boss = (e.value & 255) == 99;
+		int how = e.value & 255, flesh = how == 25, boss = how == 99, points = e.value >> 16;
+		if (how == 4) break;   // shots shot down
 		float w = (float)(e.value >> 8 & 255), big = boss ? 3 : w > 30 ? 1.6f : 1;
+		// only the tough ones (worth 150 points or more; small fry are 0-50) shake the screen
+		float tough = boss ? 3 : points >= 150 ? (points > 500 ? 2.5f : points / 200.0f) : 0;
 		if (settings.fx_gore)
 		{
 			if (flesh)
 			{
-				spurt(x, y, 0, 0, (int)(28 * big), 110);
+				spurt(x, y, 0, 0, (int)(22 * big), 110);
+				mist(P_MIST, x, y, (int)(40 * big), 60, 0.55f, 0.02f, 0.02f);
 				chunks(P_GIB, x, y, (int)(7 * big), 80);
 				add_decal(D_BLOOD, x, y, 1.6f * big);
 				for (int i = 0; i < 3; i++) add_decal(D_BLOOD, x + frand(-12, 12), y + frand(-12, 12), 0.7f);
 			}
 			else
 			{
-				sparks(x, y, (int)(22 * big), 170, 0.5f);
+				sparks(x, y, (int)(18 * big), 170, 0.5f);
+				mist(P_EMBER, x, y, (int)(24 * big), 90, 1, 0.6f, 0.2f);
+				mist(P_MIST, x, y, (int)(20 * big), 45, 0.4f, 0.38f, 0.36f);
 				chunks(P_DEBRIS, x, y, (int)(9 * big), 90);
 				glow(x, y, 10 * big, 0.12f, 1, 0.85f, 0.5f, 0.8f);
 				smoke(x, y, (int)(4 * big), 14 * big);
 			}
-			shake(flesh ? 1.5f : 1.2f * big);
-			rumble(0.35f * big, 120);
+			if (tough > 0)
+			{
+				shake(tough);
+				rumble(0.25f + 0.15f * tough, 150);
+			}
 		}
 		light(x, y, 30 * big, 0.3f, 1, flesh ? 0.5f : 0.7f, 0.35f, flesh ? 0.4f : 0.9f);
 		break;
@@ -280,12 +312,19 @@ static void handle(const event &e)
 			glow(x, y, s * 0.9f, 0.15f, 1, 0.7f, 0.35f, 0.7f);
 			ring(x, y, s * 0.3f, s * 1.6f, 0.35f, 0.6f);
 			smoke(x, y, (int)(s / 4), s);
-			if (settings.fx_sparks) sparks(x, y, (int)(s / 2), 120, 0.4f);
+			if (settings.fx_sparks)
+			{
+				sparks(x, y, (int)(s / 2), 120, 0.4f);
+				mist(P_EMBER, x, y, (int)(s / 2), 70, 1, 0.55f, 0.2f);
+			}
 		}
 		light(x, y, s * 2.4f, 0.45f, 1, 0.6f, 0.25f, 1.0f);
 		add_decal(D_SCORCH, x, y, s);
-		shake(s / 32 * 2.5f);
-		rumble(s / 32 * 0.6f, 120);
+		if (s >= 32)   // the small ones (most enemies) don't shake the screen
+		{
+			shake(2.2f);
+			rumble(0.55f, 120);
+		}
 		break;
 	}
 	case SYS_EV_BLOOD:
@@ -301,8 +340,6 @@ static void handle(const event &e)
 				p->r = frand(0.45f, 0.65f); p->g = 0; p->b = 0; p->a = 0.9f;
 			}
 		add_decal(D_BLOOD, x, y, 1);
-		shake(1.5f);
-		rumble(0.4f, 100);
 		break;
 	case SYS_EV_HURT:
 		if (settings.fx_damage && !settings.reduce_flash) damage_flash = 1;
@@ -380,9 +417,10 @@ void effects_update(float dt)
 		}
 		p->x += p->vx * dt;
 		p->y += p->vy * dt;
-		if (p->kind == P_SPARK || p->kind == P_BLOOD || p->kind == P_GIB || p->kind == P_DEBRIS)
+		if (p->kind == P_SPARK || p->kind == P_BLOOD || p->kind == P_GIB || p->kind == P_DEBRIS
+			|| p->kind == P_MIST || p->kind == P_EMBER)
 		{
-			float drag = expf(-dt * (p->kind == P_GIB || p->kind == P_DEBRIS ? 5 : 6));
+			float drag = expf(-dt * (p->kind == P_GIB || p->kind == P_DEBRIS ? 5 : p->kind == P_MIST ? 7 : 6));
 			p->vx *= drag;
 			p->vy *= drag;
 		}
@@ -440,6 +478,12 @@ void effects_draw(int x, int y, int vw, int vh, int w, int h)
 	float sx = vw / 320.0f, sy = vh / 200.0f, sr = (sx + sy) / 2;
 	float ox = x + shake_x * sx * (settings.fx_shake != 0), oy = y + shake_y * sy * (settings.fx_shake != 0);
 	draw2d_begin(w, h);
+	// one of the game's pixels (or n x n), on the game's pixel grid
+	auto pixel = [&](float gx, float gy, int n, float r, float g, float b, float a)
+	{
+		float fx = floorf(gx), fy = floorf(gy);
+		draw2d_rect(ox + fx * sx, oy + fy * sy, ox + (fx + n) * sx, oy + (fy + n) * sy, r, g, b, a);
+	};
 	// smoke first, painted over the picture; then light on top
 	for (int pass = 0; pass < 2; pass++)
 	{
@@ -455,11 +499,26 @@ void effects_draw(int x, int y, int vw, int vh, int w, int h)
 				if (pass == 0) draw2d_dot(px, py, r, 1, p->r, p->g, p->b, p->a * fade * 1.6f);
 				break;
 			case P_BLOOD:
-				if (pass == 0) draw2d_dot(px, py, r, 0, p->r, p->g, p->b, p->a * fade);
+				if (pass == 0) pixel(p->x, p->y, p->size > 1.1f ? 2 : 1, p->r, p->g, p->b, p->a * fade);
 				break;
-			case P_GIB:
-			case P_DEBRIS:   // solid until they land
-				if (pass == 0) draw2d_dot(px, py, r, 0, p->r, p->g, p->b, p->a);
+			case P_MIST:
+				if (pass == 0) pixel(p->x, p->y, 1, p->r, p->g, p->b, p->a * fade);
+				break;
+			case P_GIB:   // solid until they land: a ragged lump, darker underneath
+				if (pass == 0)
+				{
+					int n = p->size > 1.3f ? 2 : 1;
+					pixel(p->x, p->y, n, p->r, p->g, p->b, 1);
+					pixel(p->x + n, p->y + n - 1, 1, p->r * 0.55f, p->g * 0.5f, p->b * 0.5f, 1);
+				}
+				break;
+			case P_DEBRIS:   // a bit of metal with a glint
+				if (pass == 0)
+				{
+					int n = p->size > 1.4f ? 2 : 1;
+					pixel(p->x, p->y, n, p->r * 0.7f, p->g * 0.7f, p->b * 0.7f, 1);
+					pixel(p->x, p->y, 1, p->r * 1.4f, p->g * 1.4f, p->b * 1.4f, 1);
+				}
 				break;
 			case P_GLOW:
 				if (pass == 1)
@@ -468,8 +527,15 @@ void effects_draw(int x, int y, int vw, int vh, int w, int h)
 					draw2d_dot(px, py, r * 0.6f, 1, 1, 1, 0.9f, p->a * fade);
 				}
 				break;
-			case P_SPARK:
-				if (pass == 1) draw2d_dot(px, py, r, 0, p->r, p->g, p->b, p->a * fade);
+			case P_SPARK:   // a hot pixel with a short trail
+				if (pass == 1)
+				{
+					pixel(p->x - p->vx * 0.02f, p->y - p->vy * 0.02f, 1, p->r, p->g * 0.7f, p->b * 0.5f, p->a * fade * 0.5f);
+					pixel(p->x, p->y, 1, p->r, p->g, p->b, p->a * fade);
+				}
+				break;
+			case P_EMBER:
+				if (pass == 1) pixel(p->x, p->y, 1, p->r, p->g, p->b, p->a * fade * frand(0.5f, 1));
 				break;
 			case P_RING:
 				if (pass == 1) draw2d_ring(px, py, r, 1.5f * sr, p->r, p->g, p->b, p->a * fade);
@@ -500,42 +566,73 @@ int effects_room_changed(void)
 	return r;
 }
 
+// Decals are drawn in the game's pixels too, ragged at the edges
+static void dpx(float x, float y, float r, float g, float b, float a)
+{
+	float fx = floorf(x), fy = floorf(y);
+	draw2d_rect(fx, fy, fx + 1, fy + 1, r, g, b, a);
+}
+
 static void scorch(float x, float y, float s)
 {
-	// soft and patchy, so a few on the same spot build up instead of making a hole
-	draw2d_dot(x, y, s * 0.6f, 1, 0.08f, 0.06f, 0.04f, 0.32f);
-	for (int i = 0; i < 4; i++)
-		draw2d_dot(x + frand(-s, s) * 0.35f, y + frand(-s, s) * 0.35f, s * frand(0.15f, 0.3f), 1, 0.07f, 0.05f, 0.03f, 0.2f);
+	// burnt patchy pixels, fading out, so a few on one spot build up
+	float R = s * 0.65f;
+	for (int j = (int)-R; j <= (int)R; j++)
+		for (int i = (int)-R; i <= (int)R; i++)
+		{
+			float d = sqrtf((float)(i * i + j * j)) / (R * frand(0.75f, 1.15f));
+			if (d >= 1 || frand(0, 1) < 0.2f) continue;
+			float a = 0.42f * powf(1 - d, 0.8f) * frand(0.6f, 1.1f);
+			dpx(x + i, y + j, 0.08f, 0.06f, 0.04f, a);
+		}
 	// dirt and bits thrown out
-	for (int i = 0; i < (int)(s / 2.5f); i++)
+	for (int i = 0; i < (int)(s / 2); i++)
 	{
 		float a = frand(0, 6.2832f), d = frand(s * 0.3f, s * 1.2f);
-		draw2d_dot(x + cosf(a) * d, y + sinf(a) * d, frand(0.5f, 1.0f), 0, 0.13f, 0.11f, 0.09f, 0.65f);
+		float c = frand(0.1f, 0.18f);
+		dpx(x + cosf(a) * d, y + sinf(a) * d, c, c * 0.85f, c * 0.7f, 0.7f);
 	}
 }
 
 static void blood(float x, float y, float big)
 {
-	draw2d_dot(x, y, 2.5f * big, 0, 0.30f, 0.02f, 0.02f, 0.7f);
-	draw2d_dot(x, y, 4.5f * big, 1, 0.28f, 0.01f, 0.01f, 0.5f);
-	for (int i = 0; i < (int)(10 * big); i++)
+	// a ragged pool
+	float R = 2.5f * big;
+	for (int j = (int)-R - 1; j <= (int)R + 1; j++)
+		for (int i = (int)-R - 1; i <= (int)R + 1; i++)
+		{
+			float d = sqrtf((float)(i * i + j * j));
+			if (d > R * frand(0.6f, 1.3f)) continue;
+			dpx(x + i, y + j, frand(0.25f, 0.36f), 0.02f, 0.02f, frand(0.6f, 0.8f));
+		}
+	// drops
+	for (int i = 0; i < (int)(12 * big); i++)
 	{
-		float a = frand(0, 6.2832f), d = frand(2, 12 * big);
-		draw2d_dot(x + cosf(a) * d, y + sinf(a) * d, frand(0.5f, 1.3f), 0, frand(0.3f, 0.45f), 0.02f, 0.02f, 0.8f);
+		float a = frand(0, 6.2832f), d = frand(R, 13 * big);
+		dpx(x + cosf(a) * d, y + sinf(a) * d, frand(0.3f, 0.45f), 0.02f, 0.02f, 0.8f);
 	}
-	// a couple of streaks
+	// a fine mist of it around
+	for (int i = 0; i < (int)(20 * big); i++)
+	{
+		float a = frand(0, 6.2832f), d = frand(R, 16 * big);
+		dpx(x + cosf(a) * d, y + sinf(a) * d, 0.4f, 0.02f, 0.02f, frand(0.15f, 0.3f));
+	}
+	// a couple of streaks, broken up
 	for (int k = 0; k < 2; k++)
 	{
 		float a = frand(0, 6.2832f), len = frand(5, 10 * big);
-		for (float d = 2; d < len; d += 0.8f)
-			draw2d_dot(x + cosf(a) * d, y + sinf(a) * d, 0.7f * (1 - d / len) + 0.3f, 0, 0.33f, 0.02f, 0.02f, 0.7f);
+		for (float d = R; d < len; d += 1)
+			if (frand(0, 1) < 0.8f) dpx(x + cosf(a) * d, y + sinf(a) * d, 0.33f, 0.02f, 0.02f, 0.75f * (1.2f - d / len));
 	}
 }
 
 static void dirt(float x, float y)
 {
 	for (int i = 0; i < 3; i++)
-		draw2d_dot(x + frand(-4, 4), y + frand(-4, 4), frand(0.5f, 0.8f), 0, 0.15f, 0.13f, 0.1f, 0.5f);
+	{
+		float c = frand(0.12f, 0.2f);
+		dpx(x + frand(-4, 4), y + frand(-4, 4), c, c * 0.87f, c * 0.7f, 0.55f);
+	}
 }
 
 void effects_draw_decals(void)

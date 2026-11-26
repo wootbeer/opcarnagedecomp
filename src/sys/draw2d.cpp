@@ -35,6 +35,7 @@ static const char *box_fs =
 	"	float inside = clamp(0.5 - d, 0.0, 1.0);\n"
 	"	if (u_ring <= 0.0 && u_style == 0.0) rim = inside * clamp(d + 3.0, 0.0, 1.0);\n"
 	"	if (u_style == 1.0) { float f = clamp(1.0 - length(v_local) / u_half.x, 0.0, 1.0); inside = f * f; }\n"
+	"	if (u_style == 3.0) { inside = 1.0; rim = 0.0; }\n"   // a hard edged rectangle
 	"	gl_FragColor = vec4(u_color.rgb, inside * u_color.a + rim * 0.3 * clamp(u_color.a * 4.0, 0.0, 1.0));\n"
 	"}\n";
 
@@ -152,6 +153,16 @@ void draw2d_box(float x, float y, float hw, float hh, float corner, float r, flo
 	glUniform1f(b_corner, corner);
 	glUniform1f(b_ring, 0);
 	quad(x - hw - 1, y - hh - 1, x + hw + 1, y + hh + 1, -hw - 1, -hh - 1, hw + 1, hh + 1);
+}
+
+void draw2d_rect(float x0, float y0, float x1, float y1, float r, float g, float b, float a)
+{
+	use_box();
+	glUniform1f(b_style, 3.0f);
+	glUniform4f(b_color, r, g, b, a);
+	glUniform1f(b_ring, 0);
+	quad(x0, y0, x1, y1, 0, 0, 0, 0);
+	glUniform1f(b_style, 0);
 }
 
 void draw2d_dot(float x, float y, float radius, int soft, float r, float g, float b, float a)
