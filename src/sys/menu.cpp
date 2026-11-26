@@ -9,7 +9,7 @@
 #include <stdio.h>
 #include <math.h>
 
-enum { PAGE_MAIN, PAGE_REMAP, PAGE_EFFECTS };
+enum { PAGE_MAIN, PAGE_REMAP, PAGE_EFFECTS, PAGE_PICTURE, PAGE_ACCESS };
 
 struct item
 {
@@ -21,7 +21,7 @@ struct item
 	int disabled;
 };
 
-enum { DO_RESUME = 1, DO_REMAP, DO_QUIT, DO_RESET, DO_BACK, DO_EFFECTS, DO_ALL_ON, DO_ALL_OFF };
+enum { DO_RESUME = 1, DO_REMAP, DO_QUIT, DO_RESET, DO_BACK, DO_EFFECTS, DO_ALL_ON, DO_ALL_OFF, DO_PICTURE, DO_ACCESS };
 
 static int open_state, page, selected;
 static int changed, quit;
@@ -31,6 +31,9 @@ static int nitems;
 static const char *const display_names[] = { "Default", "Stretch", "Integer" };
 static const char *const onoff_names[] = { "Off", "On" };
 static const char *const touch_names[] = { "Auto", "Always", "Off" };
+static const char *const filter_names[] = { "Off", "LCD", "CRT", "CRT curved", "Scanlines", "Smooth (xBR)" };
+static const char *const bloom_names[] = { "Off", "Low", "Medium", "High", "Very high" };
+static const char *const color_names[] = { "Default", "Vivid", "Warm", "Cool", "Cinematic", "Muted", "By sector" };
 static const char *const action_names[] = { "None", "Fire", "Esc", "Bomb", "Weapon", "Pause" };
 static const char *const button_names[] = { "A", "B", "X", "Y", "L1", "R1", "L2", "R2", "L3", "R3", "Select" };
 static const char *const start_names[] = { "Menu" };
@@ -83,9 +86,25 @@ static void build(void)
 		number("Touch size", &settings.touch_size, 50, 10, 16);
 		number("Touch opacity", &settings.touch_opacity, 25, 25, 8);
 #endif
+		action("Picture", DO_PICTURE);
 		action("Effects", DO_EFFECTS);
+		action("Accessibility", DO_ACCESS);
 		action("Remap Gamepad", DO_REMAP);
 		action("Quit", DO_QUIT);
+	}
+	else if (page == PAGE_PICTURE)
+	{
+		choice("Screen filter", &settings.screen_filter, filter_names, FILTER_COUNT);
+		choice("Bloom", &settings.bloom, bloom_names, BLOOM_COUNT);
+		choice("Color", &settings.color, color_names, COLOR_COUNT);
+		number("Brightness", &settings.brightness, 50, 10, 11);
+		action("Back", DO_BACK);
+	}
+	else if (page == PAGE_ACCESS)
+	{
+		choice("Reduce flashing", &settings.reduce_flash, onoff_names, 2);
+		choice("Reduce motion", &settings.reduce_motion, onoff_names, 2);
+		action("Back", DO_BACK);
 	}
 	else if (page == PAGE_EFFECTS)
 	{
@@ -193,6 +212,8 @@ static void activate(item *it)
 		break;
 	case DO_BACK: set_page(PAGE_MAIN); break;
 	case DO_EFFECTS: set_page(PAGE_EFFECTS); break;
+	case DO_PICTURE: set_page(PAGE_PICTURE); break;
+	case DO_ACCESS: set_page(PAGE_ACCESS); break;
 	case DO_ALL_ON:
 	case DO_ALL_OFF:
 		settings.fx_muzzle = settings.fx_sparks = settings.fx_explosions = settings.fx_shake =
@@ -317,7 +338,8 @@ void menu_draw(int w, int h)
 	float ptop = l.top - 2.2f * l.row_h, pbottom = l.top + (nitems + 0.4f) * l.row_h;
 	draw2d_box((l.x0 + l.x1) / 2, (ptop + pbottom) / 2, (l.x1 - l.x0) / 2 + 8 * l.scale,
 		(pbottom - ptop) / 2, 8 * l.scale, 0.05f, 0.05f, 0.07f, 0.85f);
-	draw2d_text(page == PAGE_MAIN ? "SETTINGS" : page == PAGE_EFFECTS ? "EFFECTS" : "REMAP GAMEPAD", w / 2.0f, l.top - 1.3f * l.row_h,
+	draw2d_text(page == PAGE_MAIN ? "SETTINGS" : page == PAGE_EFFECTS ? "EFFECTS" : page == PAGE_PICTURE ? "PICTURE"
+		: page == PAGE_ACCESS ? "ACCESSIBILITY" : "REMAP GAMEPAD", w / 2.0f, l.top - 1.3f * l.row_h,
 		l.scale + 1, 0, 1, 0.85f, 0.4f, 1);
 	float pad = 8 * l.scale;
 	for (int i = 0; i < nitems; i++)

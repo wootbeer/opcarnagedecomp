@@ -27,6 +27,11 @@ void settings_defaults(void)
 	settings.fx_muzzle = settings.fx_sparks = settings.fx_explosions = 0;
 	settings.fx_shake = settings.fx_damage = settings.rumble = 0;
 	settings.skip_waits = 1;
+	settings.screen_filter = FILTER_OFF;
+	settings.bloom = BLOOM_OFF;
+	settings.color = COLOR_DEFAULT;
+	settings.brightness = 100;
+	settings.reduce_flash = settings.reduce_motion = 0;
 }
 
 // on/off settings saved by name
@@ -34,7 +39,8 @@ static struct { const char *name; int *value; } flags[] = {
 	{ "fx_muzzle", &settings.fx_muzzle }, { "fx_sparks", &settings.fx_sparks },
 	{ "fx_explosions", &settings.fx_explosions }, { "fx_shake", &settings.fx_shake },
 	{ "fx_damage", &settings.fx_damage }, { "rumble", &settings.rumble },
-	{ "skip", &settings.skip_waits } };
+	{ "skip", &settings.skip_waits }, { "reduce_flash", &settings.reduce_flash },
+	{ "reduce_motion", &settings.reduce_motion } };
 #define NFLAGS (int)(sizeof flags / sizeof flags[0])
 
 static void path(char *out, size_t size)
@@ -67,7 +73,11 @@ void settings_load(void)
 		else if (!strcmp(key, "touch_mode")) settings.touch_mode = v;
 		else if (!strcmp(key, "touch_size")) settings.touch_size = v;
 		else if (!strcmp(key, "touch_opacity")) settings.touch_opacity = v;
-		else if (!strncmp(key, "fx_", 3) || !strcmp(key, "rumble") || !strcmp(key, "skip"))
+		else if (!strcmp(key, "screen_filter")) settings.screen_filter = v;
+		else if (!strcmp(key, "bloom")) settings.bloom = v;
+		else if (!strcmp(key, "color")) settings.color = v;
+		else if (!strcmp(key, "brightness")) settings.brightness = v;
+		else if (!strncmp(key, "fx_", 3) || !strcmp(key, "rumble") || !strcmp(key, "skip") || !strncmp(key, "reduce_", 7))
 		{
 			for (int i = 0; i < NFLAGS; i++)
 				if (!strcmp(key, flags[i].name)) *flags[i].value = v != 0;
@@ -84,6 +94,10 @@ void settings_load(void)
 	clamp(&settings.touch_size, 25, 300);
 	clamp(&settings.touch_opacity, 0, 400);
 	for (int i = 0; i < PAD_NREMAP; i++) clamp(&settings.map[i], 0, ACT_COUNT - 1);
+	clamp(&settings.screen_filter, 0, FILTER_COUNT - 1);
+	clamp(&settings.bloom, 0, BLOOM_COUNT - 1);
+	clamp(&settings.color, 0, COLOR_COUNT - 1);
+	clamp(&settings.brightness, 50, 150);
 }
 
 void settings_save(void)
@@ -97,5 +111,7 @@ void settings_save(void)
 		settings.touch_mode, settings.touch_size, settings.touch_opacity);
 	for (int i = 0; i < PAD_NREMAP; i++) fprintf(f, "map_%s=%d\n", map_names[i], settings.map[i]);
 	for (int i = 0; i < NFLAGS; i++) fprintf(f, "%s=%d\n", flags[i].name, *flags[i].value);
+	fprintf(f, "screen_filter=%d\nbloom=%d\ncolor=%d\nbrightness=%d\n",
+		settings.screen_filter, settings.bloom, settings.color, settings.brightness);
 	fclose(f);
 }

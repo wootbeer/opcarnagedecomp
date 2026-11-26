@@ -63,6 +63,9 @@ void outportb(u16 port, unsigned char value)
 	if (port == 0x3C8) { dac_index = value; dac_part = 0; }
 	else if (port == 0x3C9)
 	{
+		// Reduce flashing: the game only writes colour 0 this way, for its
+		// full-screen flashes (hit, lightning); keep those dim
+		if (dac_index == 0 && settings.reduce_flash) value = (value & 63) / 4;
 		sys_dac[dac_index * 3 + dac_part] = value & 63;
 		if (++dac_part == 3) { dac_part = 0; dac_index = (dac_index + 1) & 255; }
 	}

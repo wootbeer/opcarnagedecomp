@@ -20,6 +20,9 @@ enum { ACT_NONE, ACT_FIRE, ACT_ESC, ACT_BOMB, ACT_WEAPON, ACT_PAUSE, ACT_COUNT }
 
 enum { DISPLAY_DEFAULT, DISPLAY_STRETCH, DISPLAY_INTEGER, DISPLAY_COUNT };
 enum { TOUCH_AUTO, TOUCH_ALWAYS, TOUCH_OFF, TOUCH_COUNT };
+enum { FILTER_OFF, FILTER_LCD, FILTER_CRT, FILTER_CRT_CURVED, FILTER_SCANLINES, FILTER_XBR, FILTER_COUNT };
+enum { BLOOM_OFF, BLOOM_LOW, BLOOM_MEDIUM, BLOOM_HIGH, BLOOM_VERY_HIGH, BLOOM_COUNT };
+enum { COLOR_DEFAULT, COLOR_VIVID, COLOR_WARM, COLOR_COOL, COLOR_CINEMATIC, COLOR_MUTED, COLOR_SECTOR, COLOR_COUNT };
 
 struct sys_settings_t
 {
@@ -38,6 +41,14 @@ struct sys_settings_t
 	int fx_damage;       // red flash when hurt
 	int rumble;          // gamepad / phone rumble
 	int skip_waits;      // any key skips logos and screen waits
+	// Picture
+	int screen_filter;   // FILTER_*
+	int bloom;           // BLOOM_*
+	int color;           // COLOR_*
+	int brightness;      // percent
+	// Accessibility
+	int reduce_flash;    // softer flashes
+	int reduce_motion;   // no shake or shockwaves
 };
 
 extern sys_settings_t settings;

@@ -66,6 +66,7 @@ static particle *spawn(int kind, float x, float y, float life)
 
 static void glow(float x, float y, float radius, float life, float r, float g, float b, float a)
 {
+	if (settings.reduce_flash) a *= 0.4f;
 	particle *p = spawn(P_GLOW, x, y, life);
 	if (!p) return;
 	p->size = radius;
@@ -88,6 +89,7 @@ static void sparks(float x, float y, int n, float speed, float life)
 
 static void ring(float x, float y, float from, float to, float life, float a)
 {
+	if (settings.reduce_motion) return;   // no shockwaves
 	particle *p = spawn(P_RING, x, y, life);
 	if (!p) return;
 	p->size = from;
@@ -103,6 +105,7 @@ static void smoke(float x, float y, int n, float size)
 		if (!p) return;
 		p->vx = frand(-6, 6);
 		p->vy = frand(-10, -3);   // drifts up the screen
+		if (settings.reduce_motion) p->vx = p->vy = 0;
 		p->size = size * frand(0.25f, 0.4f);
 		p->grow = size * 0.4f;
 		float c = frand(0.25f, 0.4f);
@@ -113,7 +116,7 @@ static void smoke(float x, float y, int n, float size)
 
 static void shake(float amount)
 {
-	if (!settings.fx_shake) return;
+	if (!settings.fx_shake || settings.reduce_motion) return;
 	shake_amount += amount;
 	if (shake_amount > 6) shake_amount = 6;
 }
@@ -179,12 +182,12 @@ static void handle(const event &e)
 		rumble(0.4f, 100);
 		break;
 	case SYS_EV_HURT:
-		if (settings.fx_damage) damage_flash = 1;
+		if (settings.fx_damage && !settings.reduce_flash) damage_flash = 1;
 		shake(2);
 		rumble(0.5f, 150);
 		break;
 	case SYS_EV_DEATH:
-		if (settings.fx_damage) damage_flash = 1;
+		if (settings.fx_damage && !settings.reduce_flash) damage_flash = 1;
 		shake(5);
 		rumble(1.0f, 400);
 		break;

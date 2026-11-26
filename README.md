@@ -69,6 +69,12 @@ F10, Start on a gamepad, or MENU on the touch controls opens the settings. The g
 - Touch controls: Auto, Always or Off. Off leaves just the MENU button (Android)
 - Touch size and opacity (Android)
 - Effects: muzzle flash, sparks, explosions (smoke, shockwave rings and glow), screen shake, damage flash and rumble. All off by Default
+- Picture:
+  - Screen filter: Off, LCD, CRT, CRT curved, Scanlines or Smooth (xBR)
+  - Bloom: a glow around lava, fire and other bright warm colours. Off, Low, Medium, High or Very high
+  - Color: Default, Vivid, Warm, Cool, Cinematic, Muted, or By sector (a different look for each sector)
+  - Brightness
+- Accessibility: Reduce flashing (softer screen flashes and glows, no damage flash) and Reduce motion (no shake or shockwave rings)
 - Remap Gamepad
 
 They're saved to opcarnage.ini in the game folder.
@@ -99,6 +105,13 @@ For a release build copy `android/keystore.properties.example` to `keystore.prop
 
 `tools/release.sh` makes the PC release zips. The Linux one is built on Ubuntu 20.04 so it runs on older systems too.  
 SDL2 and the C++ runtime are built into the program on both, so there are no extra files or runtimes to install.
+
+Credits
+-------
+Screen filters:
+- LCD3x, by Gigaherz (public domain)
+- CRT, by Timothy Lottes (public domain)
+- xBR-lv2, by Hyllian (MIT, see `licenses/xBR-lv2-MIT.txt`)
 
 Layout
 ------

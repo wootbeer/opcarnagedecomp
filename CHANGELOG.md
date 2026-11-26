@@ -1,6 +1,14 @@
 Changelog
 =========
 
+Unreleased
+----------
+- Settings menu and renderer shared by PC and Android, on OpenGL
+- Effects: muzzle flash, sparks, explosions (smoke, shockwave rings and glow), screen shake, damage flash and rumble. All off by Default
+- Skip waits: any key, button or tap skips the logos, the intro and screen waits, one screen at a time
+- Picture settings: screen filters (LCD, CRT, CRT curved, Scanlines, Smooth), bloom, color looks including one for each sector, brightness
+- Accessibility: Reduce flashing and Reduce motion
+
 0.2.0
 -----
 - Android version. Same game code as the PC version

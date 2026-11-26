@@ -1,19 +1,31 @@
 // render.cpp -- shows the emulated VGA screen with OpenGL, the same on PC
-// and Android: the 320x200 picture (or the 640x400 text screen) through a
-// sharp bilinear filter, at 4:3 (Default), stretched, or at whole-number
-// multiples (Integer).
+// and Android. The 320x200 picture (or the 640x400 text screen) goes through
+// the Screen filter (Off is a sharp bilinear scale; LCD, CRT, Scanlines and
+// Smooth (xBR) as in the other ports), then Bloom and the Color settings, at
+// 4:3 (Default), stretched, or at whole-number multiples (Integer).
+//
+// Bloom follows the snprecomp port: what glows is picked by colour (bright,
+// strongly coloured: lava, fire, energy), blurred at two sizes and added
+// around it, more at its edges than over it. Here only colours with red in
+// them glow (red, orange, yellow, magenta), since the game's walls are
+// strong teals and blues too.
 
 #include "gl_api.h"
+#include <math.h>
+#include <string.h>
+#include <string>
 #include "render.h"
 #include "draw2d.h"
 #include "sys.h"
 #include "settings.h"
 #include "effects.h"
-#include <math.h>
+#include "CARNAGE.H"
 
-static GLuint program, tex_graphics, tex_text;
-static GLint u_texsize, u_prescale;
-static uint32_t pix_graphics[320 * 200], pix_text[640 * 400];
+namespace {
+#include "screen_filters.inc"
+}
+
+// ---- shaders ------------------------------------------------------------------
 
 static const char *vertex_src =
 	"attribute vec2 a_pos;\n"
@@ -23,21 +35,125 @@ static const char *vertex_src =
 	"	gl_Position = vec4(a_pos, 0.0, 1.0);\n"
 	"}\n";
 
-// Sharp bilinear: nearest-looking pixels, smoothed only at their edges
-static const char *fragment_src =
+// What every picture shader starts with: the names the filters use, in GLSL 1.00
+static const char *picture_header =
 	"#ifdef GL_FRAGMENT_PRECISION_HIGH\n"
 	"precision highp float;\n"
 	"#endif\n"
-	"uniform sampler2D u_tex;\n"
-	"uniform vec2 u_texsize;\n"
-	"uniform vec2 u_prescale;\n"
+	"uniform sampler2D Texture;\n"
+	"uniform vec2 SourceSize;\n"
+	"uniform vec4 TexRect;\n"
+	"uniform vec2 OutputSize;\n"
+	"varying vec2 v_uv;\n"
+	"// Centre of the 1x pixel containing `pixel`, nearest.\n"
+	"vec4 src_texel(vec2 pixel) {\n"
+	"  vec2 p = clamp(floor(pixel), vec2(0.0), SourceSize - vec2(1.0));\n"
+	"  vec2 t = (p + vec2(0.5)) / SourceSize;\n"
+	"  return texture2D(Texture, mix(TexRect.xy, TexRect.zw, t));\n"
+	"}\n"
+	"#define FragColor gl_FragColor\n"
+	"#define main filter_main\n";
+
+// Off: sharp bilinear, nearest-looking pixels smoothed only at their edges
+static const char *sharp_body =
+	"uniform vec2 Prescale;\n"
+	"void main() {\n"
+	"	vec2 texel = v_uv * SourceSize;\n"
+	"	vec2 range = 0.5 - 0.5 / Prescale;\n"
+	"	vec2 d = fract(texel) - 0.5;\n"
+	"	vec2 f = (d - clamp(d, -range, range)) * Prescale + 0.5;\n"
+	"	FragColor = texture2D(Texture, (floor(texel) + f) / SourceSize);\n"
+	"}\n";
+
+// Scanlines (as gsrandroid): each line full brightness through its middle,
+// darker toward its edges; columns stay sharp
+static const char *scanline_body =
+	"void main() {\n"
+	"	vec2 px = v_uv * SourceSize;\n"
+	"	vec3 c = src_texel(px).rgb;\n"
+	"	float d = abs(fract(px.y) - 0.5) * 2.0;\n"
+	"	float shade = 1.0 - 0.45 * d * d;\n"
+	"	FragColor = vec4(min(c * shade * 1.08, vec3(1.0)), 1.0);\n"
+	"}\n";
+
+// After the filter: bloom, colour and brightness
+static const char *picture_footer =
+	"#undef main\n"
+	"uniform sampler2D BloomA;\n"
+	"uniform sampler2D BloomB;\n"
+	"uniform float BloomStrength;\n"
+	"uniform vec3 Lift;\n"
+	"uniform vec3 Gain;\n"
+	"uniform float Contrast;\n"
+	"uniform float Saturation;\n"
+	"uniform float Brightness;\n"
+	"vec3 BloomKey(vec3 c) {\n"
+	"	float hi = max(c.r, max(c.g, c.b));\n"
+	"	float lo = min(c.r, min(c.g, c.b));\n"
+	"	float s = (hi - lo) / max(hi, 1e-3);\n"
+	"	float w = smoothstep(0.84, 0.94, s) * smoothstep(0.20, 0.50, hi);\n"
+	"	w *= smoothstep(0.15, 0.35, c.r / max(hi, 1e-3));\n"   // warm and magenta light: not the teal and blue walls
+	"	return (c / max(hi, 1e-3)) * w;\n"
+	"}\n"
+	"void main() {\n"
+	"	filter_main();\n"
+	"	vec3 c = clamp(gl_FragColor.rgb, 0.0, 1.0);\n"
+	"	if (BloomStrength > 0.0) {\n"
+	"		vec3 glow = (texture2D(BloomA, v_uv).rgb + texture2D(BloomB, v_uv).rgb) * 0.5;\n"
+	"		vec3 here = BloomKey(src_texel(v_uv * SourceSize).rgb);\n"
+	"		vec3 added = min(max(glow - here * 0.8, 0.0) * BloomStrength, 0.6);\n"
+	"		c = 1.0 - (1.0 - c) * (1.0 - added);\n"
+	"	}\n"
+	"	c = (c - 0.5) * Contrast + 0.5;\n"
+	"	float luma = dot(c, vec3(0.299, 0.587, 0.114));\n"
+	"	c = mix(vec3(luma), c, Saturation);\n"
+	"	c = c * Gain + Lift;\n"
+	"	gl_FragColor = vec4(clamp(c * Brightness, 0.0, 1.0), 1.0);\n"
+	"}\n";
+
+// Bloom passes, into small textures that cover the picture
+static const char *bloom_extract_src =
+	"uniform sampler2D Texture;\n"
+	"uniform vec2 SourceSize;\n"
+	"uniform vec2 Step;\n"   // the input's texel size
+	"varying vec2 v_uv;\n"
+	"vec3 BloomKey(vec3 c) {\n"
+	"	float hi = max(c.r, max(c.g, c.b));\n"
+	"	float lo = min(c.r, min(c.g, c.b));\n"
+	"	float s = (hi - lo) / max(hi, 1e-3);\n"
+	"	float w = smoothstep(0.84, 0.94, s) * smoothstep(0.20, 0.50, hi);\n"
+	"	w *= smoothstep(0.15, 0.35, c.r / max(hi, 1e-3));\n"   // warm and magenta light: not the teal and blue walls
+	"	return (c / max(hi, 1e-3)) * w;\n"
+	"}\n"
+	"void main() {\n"
+	"	vec2 uv = vec2(v_uv.x, 1.0 - v_uv.y);\n"   // render target rows run bottom up
+	"	vec3 s = BloomKey(texture2D(Texture, uv + vec2(-0.25, -0.25) * Step).rgb)\n"
+	"		+ BloomKey(texture2D(Texture, uv + vec2(0.25, -0.25) * Step).rgb)\n"
+	"		+ BloomKey(texture2D(Texture, uv + vec2(-0.25, 0.25) * Step).rgb)\n"
+	"		+ BloomKey(texture2D(Texture, uv + vec2(0.25, 0.25) * Step).rgb);\n"
+	"	gl_FragColor = vec4(s * 0.25, 1.0);\n"
+	"}\n";
+
+static const char *bloom_copy_src =
+	"uniform sampler2D Texture;\n"
+	"varying vec2 v_uv;\n"
+	"void main() { gl_FragColor = texture2D(Texture, vec2(v_uv.x, 1.0 - v_uv.y)); }\n";
+
+// Gaussian, sigma 3 texels, 13 taps, one direction
+static const char *bloom_blur_src =
+	"uniform sampler2D Texture;\n"
+	"uniform vec2 Step;\n"
 	"varying vec2 v_uv;\n"
 	"void main() {\n"
-	"	vec2 texel = v_uv * u_texsize;\n"
-	"	vec2 range = 0.5 - 0.5 / u_prescale;\n"
-	"	vec2 d = fract(texel) - 0.5;\n"
-	"	vec2 f = (d - clamp(d, -range, range)) * u_prescale + 0.5;\n"
-	"	gl_FragColor = texture2D(u_tex, (floor(texel) + f) / u_texsize);\n"
+	"	vec2 uv = vec2(v_uv.x, 1.0 - v_uv.y);\n"
+	"	vec3 sum = vec3(0.0);\n"
+	"	float total = 0.0;\n"
+	"	for (int i = -6; i <= 6; i++) {\n"
+	"		float w = exp(-float(i * i) / 18.0);\n"
+	"		sum += texture2D(Texture, uv + Step * float(i)).rgb * w;\n"
+	"		total += w;\n"
+	"	}\n"
+	"	gl_FragColor = vec4(sum / total, 1.0);\n"
 	"}\n";
 
 static GLuint compile(GLenum type, const char *src)
@@ -50,12 +166,103 @@ static GLuint compile(GLenum type, const char *src)
 	glGetShaderiv(s, GL_COMPILE_STATUS, &ok);
 	if (!ok)
 	{
-		char log[512];
+		char log[1024];
 		glGetShaderInfoLog(s, sizeof log, NULL, log);
 		sys_log("shader: %s", log);
+		glDeleteShader(s);
+		return 0;
 	}
 	return s;
 }
+
+static GLuint link(const char *fs)
+{
+	GLuint v = compile(GL_VERTEX_SHADER, vertex_src), f = v ? compile(GL_FRAGMENT_SHADER, fs) : 0;
+	if (!f) { if (v) glDeleteShader(v); return 0; }
+	GLuint p = glCreateProgram();
+	glAttachShader(p, v);
+	glAttachShader(p, f);
+	glBindAttribLocation(p, 0, "a_pos");
+	glLinkProgram(p);
+	glDeleteShader(v);
+	glDeleteShader(f);
+	GLint ok = 0;
+	glGetProgramiv(p, GL_LINK_STATUS, &ok);
+	if (!ok)
+	{
+		char log[1024];
+		glGetProgramInfoLog(p, sizeof log, NULL, log);
+		sys_log("shader link: %s", log);
+		glDeleteProgram(p);
+		return 0;
+	}
+	return p;
+}
+
+// ---- the picture programs, one for each Screen filter --------------------------
+
+struct picture_program
+{
+	GLuint id;
+	int tried;
+	GLint texture, source_size, tex_rect, output_size, prescale;
+	GLint bloom_a, bloom_b, bloom_strength, lift, gain, contrast, saturation, brightness;
+};
+
+static picture_program programs[FILTER_COUNT];
+
+static void build(picture_program *p, int filter)
+{
+	p->tried = 1;
+	std::string body;
+	switch (filter)
+	{
+	case FILTER_LCD: body = kLcd3xFragment; break;
+	case FILTER_CRT:
+	case FILTER_CRT_CURVED:
+		body = kLottesFragment;
+		if (filter == FILTER_CRT)
+		{
+			// flat, like the other ports: Lottes' curvature at 0
+			for (const char *d : { "#define warpX 0.031", "#define warpY 0.041" })
+			{
+				size_t at = body.find(d);
+				if (at != std::string::npos) body.replace(at, strlen(d), std::string(d, strlen(d) - 5) + "0.0");
+			}
+		}
+		break;
+	case FILTER_SCANLINES: body = scanline_body; break;
+	case FILTER_XBR: body = kXbrFragment; break;
+	default: body = sharp_body; break;
+	}
+	std::string fs = std::string(picture_header) + body + picture_footer;
+	p->id = link(fs.c_str());
+	if (!p->id) return;
+	GLuint id = p->id;
+	p->texture = glGetUniformLocation(id, "Texture");
+	p->source_size = glGetUniformLocation(id, "SourceSize");
+	p->tex_rect = glGetUniformLocation(id, "TexRect");
+	p->output_size = glGetUniformLocation(id, "OutputSize");
+	p->prescale = glGetUniformLocation(id, "Prescale");
+	p->bloom_a = glGetUniformLocation(id, "BloomA");
+	p->bloom_b = glGetUniformLocation(id, "BloomB");
+	p->bloom_strength = glGetUniformLocation(id, "BloomStrength");
+	p->lift = glGetUniformLocation(id, "Lift");
+	p->gain = glGetUniformLocation(id, "Gain");
+	p->contrast = glGetUniformLocation(id, "Contrast");
+	p->saturation = glGetUniformLocation(id, "Saturation");
+	p->brightness = glGetUniformLocation(id, "Brightness");
+}
+
+// ---- textures and bloom targets ---------------------------------------------------
+
+static GLuint tex_graphics, tex_text;
+static uint32_t pix_graphics[320 * 200], pix_text[640 * 400];
+
+struct target { GLuint tex, fbo; int w, h; };
+static target bloom_level[2], bloom_temp[2];
+static GLuint bloom_extract, bloom_copy, bloom_blur;
+static GLint be_source, be_step, bb_step;
 
 static GLuint make_texture(int w, int h)
 {
@@ -70,21 +277,124 @@ static GLuint make_texture(int w, int h)
 	return t;
 }
 
+static target make_target(int w, int h)
+{
+	target t;
+	t.w = w;
+	t.h = h;
+	t.tex = make_texture(w, h);
+	glGenFramebuffers(1, &t.fbo);
+	glBindFramebuffer(GL_FRAMEBUFFER, t.fbo);
+	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, t.tex, 0);
+	glBindFramebuffer(GL_FRAMEBUFFER, 0);
+	return t;
+}
+
 void render_setup(void)
 {
-	program = glCreateProgram();
-	glAttachShader(program, compile(GL_VERTEX_SHADER, vertex_src));
-	glAttachShader(program, compile(GL_FRAGMENT_SHADER, fragment_src));
-	glBindAttribLocation(program, 0, "a_pos");
-	glLinkProgram(program);
-	glUseProgram(program);
-	glUniform1i(glGetUniformLocation(program, "u_tex"), 0);
-	u_texsize = glGetUniformLocation(program, "u_texsize");
-	u_prescale = glGetUniformLocation(program, "u_prescale");
+	for (int i = 0; i < FILTER_COUNT; i++) programs[i] = picture_program();
 	tex_graphics = make_texture(320, 200);
 	tex_text = make_texture(640, 400);
+	bloom_level[0] = make_target(320, 200);
+	bloom_temp[0] = make_target(320, 200);
+	bloom_level[1] = make_target(160, 100);
+	bloom_temp[1] = make_target(160, 100);
+	bloom_extract = link(bloom_extract_src);
+	bloom_copy = link(bloom_copy_src);
+	bloom_blur = link(bloom_blur_src);
+	be_source = glGetUniformLocation(bloom_extract, "SourceSize");
+	be_step = glGetUniformLocation(bloom_extract, "Step");
+	bb_step = glGetUniformLocation(bloom_blur, "Step");
 	draw2d_setup();
 }
+
+static const GLfloat quad[] = { -1, -1, 1, -1, -1, 1, 1, 1 };
+
+static void draw_quad(void)
+{
+	glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, quad);
+	glEnableVertexAttribArray(0);
+	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+}
+
+static void pass(GLuint program, const target &to, GLuint from)
+{
+	glBindFramebuffer(GL_FRAMEBUFFER, to.fbo);
+	glViewport(0, 0, to.w, to.h);
+	glUseProgram(program);
+	glUniform1i(glGetUniformLocation(program, "Texture"), 0);
+	glActiveTexture(GL_TEXTURE0);
+	glBindTexture(GL_TEXTURE_2D, from);
+	draw_quad();
+}
+
+// The glowing parts at 320x200 and 160x100, blurred. A render target's
+// rows run bottom up, so each pass reads its input at 1 - v: every texture
+// then has the top of the picture at v = 0, like the game's own.
+static void make_bloom(GLuint source, int sw, int sh)
+{
+	glUseProgram(bloom_extract);
+	glUniform2f(be_source, (GLfloat)sw, (GLfloat)sh);
+	glUniform2f(be_step, 1.0f / sw, 1.0f / sh);
+	pass(bloom_extract, bloom_level[0], source);
+	pass(bloom_copy, bloom_level[1], bloom_level[0].tex);
+	for (int l = 0; l < 2; l++)
+	{
+		glUseProgram(bloom_blur);
+		glUniform2f(bb_step, 1.0f / bloom_level[l].w, 0);
+		pass(bloom_blur, bloom_temp[l], bloom_level[l].tex);
+		glUseProgram(bloom_blur);
+		glUniform2f(bb_step, 0, 1.0f / bloom_level[l].h);
+		pass(bloom_blur, bloom_level[l], bloom_temp[l].tex);
+	}
+	glBindFramebuffer(GL_FRAMEBUFFER, 0);
+}
+
+// ---- colour --------------------------------------------------------------------------
+
+struct grade { float lift[3], gain[3], contrast, saturation; };
+
+static const grade grades[] = {
+	{ { 0, 0, 0 }, { 1, 1, 1 }, 1.00f, 1.00f },                          // Default
+	{ { 0, 0, 0 }, { 1, 1, 1 }, 1.08f, 1.35f },                           // Vivid
+	{ { 0.01f, 0, 0 }, { 1.06f, 1.00f, 0.88f }, 1.02f, 1.05f },           // Warm
+	{ { 0, 0, 0.01f }, { 0.92f, 1.00f, 1.08f }, 1.02f, 1.00f },           // Cool
+	{ { 0, 0.01f, 0.03f }, { 1.06f, 1.00f, 0.92f }, 1.12f, 0.90f },       // Cinematic
+	{ { 0.01f, 0.01f, 0.01f }, { 0.97f, 0.97f, 0.97f }, 0.95f, 0.70f },   // Muted
+};
+
+// By sector: a look for each sector's rooms
+static const grade sector_grades[8] = {
+	{ { 0, 0.01f, 0.02f }, { 0.96f, 1.02f, 1.04f }, 1.05f, 1.10f },   // 1 teal machine rooms
+	{ { 0.01f, 0, 0 }, { 1.04f, 1.00f, 0.95f }, 1.06f, 1.05f },       // 2 pipes and blue tiles
+	{ { 0.02f, 0, 0 }, { 1.08f, 0.98f, 0.90f }, 1.10f, 1.15f },       // 3 lava
+	{ { 0, 0.01f, 0.03f }, { 0.94f, 1.00f, 1.06f }, 1.08f, 1.00f },   // 4 caves and water
+	{ { 0, 0.01f, 0.01f }, { 0.98f, 1.02f, 1.00f }, 1.12f, 0.90f },   // 5 dark halls
+	{ { 0, 0, 0.02f }, { 0.97f, 0.99f, 1.05f }, 1.05f, 1.15f },       // 6 blue tiles
+	{ { 0.01f, 0, 0.01f }, { 1.03f, 0.98f, 1.02f }, 1.08f, 1.05f },   // 7
+	{ { 0, 0.01f, 0 }, { 0.98f, 1.04f, 0.98f }, 1.06f, 1.20f },       // 8 green and water
+};
+
+static const grade *current_grade(void)
+{
+	if (settings.color == COLOR_SECTOR)
+	{
+		// in the game's rooms; the menus and title keep the Default look
+		if (currentroom > 0 && dstage >= 1 && dstage <= 8) return &sector_grades[dstage - 1];
+		return &grades[0];
+	}
+	int c = settings.color;
+	return &grades[c >= 0 && c < (int)(sizeof grades / sizeof grades[0]) ? c : 0];
+}
+
+static float bloom_strength(void)
+{
+	static const float s[BLOOM_COUNT] = { 0.0f, 0.6f, 0.9f, 1.2f, 1.6f };
+	int b = settings.bloom;
+	return b >= 0 && b < BLOOM_COUNT ? s[b] : 0;
+}
+
+// ---- the frame -------------------------------------------------------------------------
 
 void render_rect(int w, int h, int *x, int *y, int *vw, int *vh)
 {
@@ -110,9 +420,33 @@ void render_rect(int w, int h, int *x, int *y, int *vw, int *vh)
 
 void render_game(int w, int h)
 {
-	static const GLfloat quad[] = { -1, -1, 1, -1, -1, 1, 1, 1 };
-	glUseProgram(program);
 	glDisable(GL_BLEND);
+
+	// the picture into its texture
+	int tw, th;
+	GLuint source;
+	glActiveTexture(GL_TEXTURE0);
+	if (sys_videomode == 0x13)
+	{
+		sys_draw_graphics(pix_graphics, 320, SYS_RGBA);
+		glBindTexture(GL_TEXTURE_2D, tex_graphics);
+		glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 320, 200, GL_RGBA, GL_UNSIGNED_BYTE, pix_graphics);
+		source = tex_graphics;
+		tw = 320; th = 200;
+	}
+	else
+	{
+		sys_draw_text(pix_text, 640, SYS_RGBA);
+		glBindTexture(GL_TEXTURE_2D, tex_text);
+		glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 640, 400, GL_RGBA, GL_UNSIGNED_BYTE, pix_text);
+		source = tex_text;
+		tw = 640; th = 400;
+	}
+
+	float strength = bloom_strength();
+	if (strength > 0 && bloom_extract && bloom_blur) make_bloom(source, tw, th);
+	else strength = 0;
+
 	glViewport(0, 0, w, h);
 	glClearColor(0, 0, 0, 1);
 	glClear(GL_COLOR_BUFFER_BIT);
@@ -123,26 +457,41 @@ void render_game(int w, int h)
 	effects_shake(&sx, &sy);
 	glViewport(x + (int)lrintf(sx * vw / 320), y - (int)lrintf(sy * vh / 200), vw, vh);
 
-	int tw, th;
+	int filter = settings.screen_filter;
+	if (filter < 0 || filter >= FILTER_COUNT) filter = FILTER_OFF;
+	picture_program *p = &programs[filter];
+	if (!p->tried) build(p, filter);
+	if (!p->id)
+	{
+		// this filter's shader doesn't work on this device: plain picture
+		p = &programs[FILTER_OFF];
+		if (!p->tried) build(p, FILTER_OFF);
+		if (!p->id) return;
+	}
+	glUseProgram(p->id);
+	glUniform1i(p->texture, 0);
+	glUniform2f(p->source_size, (GLfloat)tw, (GLfloat)th);
+	glUniform4f(p->tex_rect, 0, 0, 1, 1);
+	glUniform2f(p->output_size, (GLfloat)vw, (GLfloat)vh);
+	if (p->prescale >= 0)
+	{
+		int px = vw / tw, py = vh / th;
+		glUniform2f(p->prescale, (GLfloat)(px > 1 ? px : 1), (GLfloat)(py > 1 ? py : 1));
+	}
+	glUniform1i(p->bloom_a, 1);
+	glUniform1i(p->bloom_b, 2);
+	glUniform1f(p->bloom_strength, strength);
+	const grade *g = current_grade();
+	glUniform3f(p->lift, g->lift[0], g->lift[1], g->lift[2]);
+	glUniform3f(p->gain, g->gain[0], g->gain[1], g->gain[2]);
+	glUniform1f(p->contrast, g->contrast);
+	glUniform1f(p->saturation, g->saturation);
+	glUniform1f(p->brightness, settings.brightness / 100.0f);
+	glActiveTexture(GL_TEXTURE1);
+	glBindTexture(GL_TEXTURE_2D, bloom_level[0].tex);
+	glActiveTexture(GL_TEXTURE2);
+	glBindTexture(GL_TEXTURE_2D, bloom_level[1].tex);
 	glActiveTexture(GL_TEXTURE0);
-	if (sys_videomode == 0x13)
-	{
-		sys_draw_graphics(pix_graphics, 320, SYS_RGBA);
-		glBindTexture(GL_TEXTURE_2D, tex_graphics);
-		glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 320, 200, GL_RGBA, GL_UNSIGNED_BYTE, pix_graphics);
-		tw = 320; th = 200;
-	}
-	else
-	{
-		sys_draw_text(pix_text, 640, SYS_RGBA);
-		glBindTexture(GL_TEXTURE_2D, tex_text);
-		glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 640, 400, GL_RGBA, GL_UNSIGNED_BYTE, pix_text);
-		tw = 640; th = 400;
-	}
-	glUniform2f(u_texsize, (GLfloat)tw, (GLfloat)th);
-	int px = vw / tw, py = vh / th;
-	glUniform2f(u_prescale, (GLfloat)(px > 1 ? px : 1), (GLfloat)(py > 1 ? py : 1));
-	glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, quad);
-	glEnableVertexAttribArray(0);
-	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+	glBindTexture(GL_TEXTURE_2D, source);
+	draw_quad();
 }
