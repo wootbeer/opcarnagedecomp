@@ -38,7 +38,8 @@ void sys_event(int type, int x, int y, int value)
 // ---- particles ----
 
 enum { P_GLOW, P_SPARK, P_SMOKE, P_RING, P_BLOOD, P_LIGHT, P_GIB, P_DEBRIS, P_MIST, P_EMBER,
-	P_BUBBLE, P_TWINKLE };
+	P_BUBBLE, P_TWINKLE, P_CASING };
+// P_CASING: a spent shell flying out of the cannon, tumbling, landing as a decal
 // P_BUBBLE: a lava bubble growing and popping into embers; P_TWINKLE: a
 // little four-pointed sparkle
 // Blood, gibs, debris, sparks, mist and embers are drawn as the game's own
@@ -61,7 +62,9 @@ static particle parts[MAXPARTS];
 static int nparts;
 
 // Layers: scorch, blood and dirt waiting to be drawn into the kept layer
-enum { D_SCORCH, D_BLOOD, D_DIRT, D_SCRAP, D_TREAD, D_STEP };
+enum { D_SCORCH, D_BLOOD, D_DIRT, D_SCRAP, D_TREAD, D_STEP, D_HOLE, D_BURN, D_CASING };
+// D_HOLE: a bullet hole in a wall. D_BURN: a scorch on a wall, dx how dark.
+// D_CASING: a spent shell on the floor.
 // D_SCRAP: a bit of metal, size in pixels. D_TREAD: a tank's tracks, size its
 // width, (dx, dy) the way it's going. D_STEP: a walker's footprint.
 struct decal { int kind; float x, y, size, dx, dy; };
@@ -71,7 +74,9 @@ static int ndecals, room_changed;
 static void add_decal(int kind, float x, float y, float size, float dx = 0, float dy = 0)
 {
 	if (ndecals >= 160) return;
-	if (!settings.fx_decals && kind != D_TREAD && kind != D_STEP) return;
+	if (kind == D_HOLE || kind == D_BURN) { if (!settings.fx_wallmarks) return; }
+	else if (kind == D_CASING) { if (!settings.fx_casings) return; }
+	else if (!settings.fx_decals && kind != D_TREAD && kind != D_STEP) return;
 	decals[ndecals++] = { kind, x, y, size, dx, dy };
 }
 
@@ -278,6 +283,20 @@ static void handle(const event &e)
 			const float *d = dir8[e.value & 7];
 			light(x + 1 + d[0] * 7, y + 1 + d[1] * 7, 20, 0.07f, 1, 0.78f, 0.42f, 0.6f);
 		}
+		if (settings.fx_casings && playerfiringconfig < 2)
+		{
+			// out of the right side of the gun, a little back, in a short hop
+			const float *d = dir8[e.value & 7];
+			particle *p = spawn(P_CASING, x + 1 - d[0] * 2, y + 1 - d[1] * 2, frand(0.32f, 0.45f));
+			if (p)
+			{
+				float v = frand(30, 75), back = frand(0, 0.6f);
+				p->vx = (-d[1] - d[0] * back) * v + frand(-12, 12);
+				p->vy = (d[0] - d[1] * back) * v + frand(-12, 12);
+				p->grow = frand(2.5f, 4);   // how high it hops
+				p->size = (float)(rand() % 4);   // which way it starts turned
+			}
+		}
 		break;
 	case SYS_EV_HIT:
 	{
@@ -311,6 +330,26 @@ static void handle(const event &e)
 		}
 		light(x, y, 10, 0.06f, 1, 0.85f, 0.55f, 0.6f);
 		if (!flesh && rand() % 3 == 0) add_decal(D_DIRT, x, y, 4);
+		break;
+	}
+	case SYS_EV_WALLHIT:
+	{
+		int type = e.value;
+		if (type == 1)   // the cannon: a hole and a puff of grit
+		{
+			add_decal(D_HOLE, x + frand(-1, 1), y + frand(-1, 1), 1);
+			if (settings.fx_wallmarks)
+			{
+				mist(P_MIST, x, y, 3, 30, 0.5f, 0.47f, 0.42f);
+				if (settings.fx_sparks && rand() % 2) sparks(x, y, 1, 70, 0.15f);
+			}
+		}
+		else if (type == 3 || type == 7)   // flames: a scorch that builds up
+		{
+			if (rand() % 2) add_decal(D_BURN, x + frand(-2, 2), y + frand(-2, 2), type == 7 ? 6 : 4.5f, 1);
+		}
+		else if (type == 2 || type == 5)   // plasma: a lighter scorch
+			add_decal(D_BURN, x + frand(-1, 1), y + frand(-1, 1), type == 5 ? 4.5f : 3.5f, 0.5f);
 		break;
 	}
 	case SYS_EV_KILL:
@@ -553,14 +592,15 @@ void effects_update(float dt)
 			if (p->kind == P_GIB) add_decal(D_BLOOD, p->x, p->y, 0.35f);
 			else if (p->kind == P_DEBRIS) add_decal(D_SCRAP, p->x, p->y, p->size);
 			else if (p->kind == P_BUBBLE) pop_bubble(p->x, p->y);
+			else if (p->kind == P_CASING) add_decal(D_CASING, p->x, p->y, p->size);
 			continue;
 		}
 		p->x += p->vx * dt;
 		p->y += p->vy * dt;
 		if (p->kind == P_SPARK || p->kind == P_BLOOD || p->kind == P_GIB || p->kind == P_DEBRIS
-			|| p->kind == P_MIST || p->kind == P_EMBER)
+			|| p->kind == P_MIST || p->kind == P_EMBER || p->kind == P_CASING)
 		{
-			float drag = expf(-dt * (p->kind == P_GIB || p->kind == P_DEBRIS ? 5 : p->kind == P_MIST ? 7 : 6));
+			float drag = expf(-dt * (p->kind == P_GIB || p->kind == P_DEBRIS || p->kind == P_CASING ? 5 : p->kind == P_MIST ? 7 : 6));
 			p->vx *= drag;
 			p->vy *= drag;
 		}
@@ -656,6 +696,19 @@ void effects_draw(int x, int y, int vw, int vh, int w, int h)
 					int n = p->size > 1.3f ? 2 : 1;
 					pixel(p->x, p->y, n, p->r, p->g, p->b, 1);
 					pixel(p->x + n, p->y + n - 1, 1, p->r * 0.55f, p->g * 0.5f, p->b * 0.5f, 1);
+				}
+				break;
+			case P_CASING:   // two brass pixels turning over as it flies, up off the floor
+				if (pass == 0)
+				{
+					float hop = sinf(t * 3.1416f) * p->grow;
+					int turn = ((int)p->size + (int)(t * 9)) & 3;
+					float bx = p->x, by = p->y - hop;
+					float lit = (turn & 1) ? 0.8f : 1;
+					pixel(bx, by, 1, 0.85f * lit, 0.66f * lit, 0.25f * lit, 1);
+					if (turn == 0) pixel(bx + 1, by, 1, 0.6f, 0.45f, 0.16f, 1);
+					else if (turn == 2) pixel(bx, by + 1, 1, 0.6f, 0.45f, 0.16f, 1);
+					else pixel(bx + 1, by + 1, 1, 0.6f, 0.45f, 0.16f, 0.7f);
 				}
 				break;
 			case P_DEBRIS:   // a bit of metal with a glint
@@ -877,6 +930,33 @@ void effects_draw_decals(void)
 					float o = s * side + k;
 					dpx(d->x + px * o, d->y + py * o, 0.1f, 0.09f, 0.08f, 0.16f);
 				}
+		}
+		else if (d->kind == D_HOLE)
+		{
+			// a dark pit, a chipped edge, a light fleck of broken wall
+			dpx(d->x, d->y, 0.04f, 0.04f, 0.04f, 0.7f);
+			int k = rand() % 4;
+			dpx(d->x + (k == 0) - (k == 1), d->y + (k == 2) - (k == 3), 0.06f, 0.05f, 0.05f, 0.35f);
+			if (rand() % 2) dpx(d->x + frand(-2, 2), d->y + frand(-2, 2), 0.75f, 0.72f, 0.66f, 0.25f);
+		}
+		else if (d->kind == D_BURN)
+		{
+			float R = d->size * 0.5f;
+			for (int j = (int)-R; j <= (int)R; j++)
+				for (int i = (int)-R; i <= (int)R; i++)
+				{
+					float dd = sqrtf((float)(i * i + j * j)) / (R * frand(0.7f, 1.2f));
+					if (dd >= 1 || frand(0, 1) < 0.25f) continue;
+					dpx(d->x + i, d->y + j, 0.08f, 0.06f, 0.05f, 0.3f * d->dx * (1 - dd) * frand(0.6f, 1.1f));
+				}
+		}
+		else if (d->kind == D_CASING)
+		{
+			// lying on the floor: brass, a touch dull, one way or the other
+			float c = frand(0.75f, 0.9f);
+			int k = (int)d->size & 1;
+			dpx(d->x, d->y, 0.78f * c, 0.6f * c, 0.24f * c, 0.95f);
+			dpx(d->x + !k, d->y + k, 0.55f * c, 0.42f * c, 0.15f * c, 0.95f);
 		}
 		else if (d->kind == D_STEP)
 		{

@@ -346,7 +346,7 @@ static const char *compose_src =
 	"			c.rgb *= 1.0 - bg * (0.4 * o + 0.3 * s / 7.0);\n"
 	"		}\n"
 	"		vec4 L = texture2D(Lights, l);\n"
-	"		vec3 glow = UseGlow > 0.0 ? texture2D(Glow, vec2(v_uv.x, 1.0 - v_uv.y)).rgb * UseGlow * (1.0 - 0.85 * hot(g)) : vec3(0.0);\n"   // on what's around the lava, not the lava
+	"		vec3 glow = UseGlow > 0.0 ? texture2D(Glow, vec2(v_uv.x, 1.0 - v_uv.y)).rgb * UseGlow * (1.0 - 0.85 * hot(g)) * (1.0 - 0.3 * step(0.25, c.a)) : vec3(0.0);\n"   // on what's around the lava, not the lava; a little less on the sprites
 	"		if (MainLight.z > 0.0) {\n"   // shadows thrown away from the strongest light
 	"			vec2 to = g * vec2(320.0, 200.0) - MainLight.xy;\n"
 	"			float d = length(to);\n"
@@ -750,7 +750,8 @@ static void draw_hud(int w, int h, int x, int vw)
 
 	// a game pixel's size, as on the original 4:3 screen (taller than wide)
 	float ph = h / 192.0f, pw = ph * 5 / 6;
-	int shadow = (int)(ph / 2 + 0.5f) > 1 ? (int)(ph / 2 + 0.5f) : 1;
+	// the shadow one game pixel down and right, like the score's at the top
+	int sx = (int)(pw + 0.5f) > 1 ? (int)(pw + 0.5f) : 1, sy = (int)(ph + 0.5f) > 1 ? (int)(ph + 0.5f) : 1;
 	int margin = (int)(pw * 4), top = (int)(h - ph * 9);
 	static const struct { int from, to, place; } parts[] = {
 		{ 0, 96, -1 },     // weapon and ammo
@@ -766,9 +767,9 @@ static void draw_hud(int w, int h, int x, int vw)
 		{
 			int width = (int)((part.to - part.from) * pw + 0.5f), height = (int)(ph * 8 + 0.5f);
 			int left = part.place < 0 ? x + margin : part.place > 0 ? x + vw - margin - width : x + (vw - width) / 2;
-			int off = pass == 0 ? shadow : 0;
-			glViewport(left + off, h - top - height - off, width, height);
-			if (pass == 0) glUniform4f(hud_tint, 0, 0, 0, 0.75f);
+			int ox = pass == 0 ? sx : 0, oy = pass == 0 ? sy : 0;
+			glViewport(left + ox, h - top - height - oy, width, height);
+			if (pass == 0) glUniform4f(hud_tint, 0, 0, 0, 0.85f);
 			else glUniform4f(hud_tint, 1, 1, 1, 1);
 			glUniform4f(hud_area, part.from / 320.0f, 0, (part.to - part.from) / 320.0f, 1);
 			draw_quad();

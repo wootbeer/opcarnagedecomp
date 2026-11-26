@@ -86,7 +86,7 @@ F10, Select (Back) on a gamepad, or MENU on the touch controls opens the setting
   - Shadows: sprites cast a shadow on the floor and walls
   - Hit flash: enemies flash white when your shots hit them
   - Gore and debris: flesh enemies bleed when hit and burst into blood and gibs when they die; machines throw sparks and metal bits. Gibs and bits leave blood and dirt where they land
-  - More effects: Electric crackle, Score popups (points float up where enemies die, big flashing gold for bosses), Tread marks (tanks leave tracks, walkers footprints), Lava bubbles, Sparkles (pickups sparkle). These are from Hyper Princess Pitch
+  - More effects: Electric crackle, Score popups (points float up where enemies die, big flashing gold for bosses), Tread marks (tanks leave tracks, walkers footprints), Lava bubbles, Sparkles (pickups sparkle). These are from Hyper Princess Pitch. Also Wall marks (bullet holes, scorch from fire, lighter scorch from plasma) and Shell casings (the cannon throws out casings that stay on the floor)
   - Electric crackle: little pixel arcs flicker around plasma shots and the super plasma beam, and along the health bar
   - Moving shadows: explosions and shots throw the sprites' shadows away from them
   - Lava glow: lava and fire light up the floor and things around them, flickering a little

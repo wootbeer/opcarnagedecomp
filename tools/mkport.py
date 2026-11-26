@@ -142,6 +142,14 @@ clearhud:
         # tell the shell when letters are wanted, so Android can show its keyboard
         s = patch(s, '\tloadfile("graphics\\\\line.res", linegraphic, 448);\n',
                   '\tloadfile("graphics\\\\line.res", linegraphic, 448);\n\tsys_text_input(1);  // PORT: the shell can show a keyboard\n', name)
+    if name == 'COLLIDE.CPP':
+        # wall marks: where a player shot hits a wall, a point on the wall
+        s = patch(s, '\t\t\t\tif (pshot[count][1] != 6)\n\t\t\t\t{\n\t\t\t\t\tpshot[count][8] = 1;\n',
+                  '\t\t\t\tif (pshot[count][1] != 6)\n\t\t\t\t{\n'
+                  '\t\t\t\t\tif (pshot[count][8] == 0)  // PORT: effects, wall marks\n'
+                  '\t\t\t\t\t\tsys_event(SYS_EV_WALLHIT, sys_clamp((a1 + a2) >> 1, x1 + 1, x2 - 1), sys_clamp((b1 + b2) >> 1, y1 + 1, y2 - 1), pshot[count][1]);\n'
+                  '\t\t\t\t\tpshot[count][8] = 1;\n', name)
+    if name == 'OPTIONS.CPP':
         # Level select: Up and Down fill in each level's password
         s = patch(s, '\t\tsetsprite(linegraphic, 49, 114, 200, 0);\n\n\t\tflipscreen();\n',
                   '\t\tsetsprite(linegraphic, 49, 114, 200, 0);\n\t\tif (whatfor == 0) sys_level_select(letterstring, &xpos);  // PORT: Level select\n\n\t\tflipscreen();\n', name)

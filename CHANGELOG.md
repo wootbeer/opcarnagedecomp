@@ -5,6 +5,9 @@ Unreleased
 ----------
 - Settings menu and renderer shared by PC and Android, on OpenGL
 - Level select: Up and Down pick a level on the password screen, no codes to remember
+- More effects: Wall marks (bullet holes, scorch from fire, lighter scorch from plasma) and Shell casings. Off by Default
+- Widescreen: the weapon name and health bar get the same drop shadow as the rest of the status line
+- Lava glow colours the enemies a little less
 - Gamepad: fixed getting stuck on the pause screen. When the game asks to quit, A is Yes and B or Start is No
 - Hit flash: the round cannons set into the walls no longer flash the wall
 - Effects: muzzle flash, sparks, explosions (smoke, shockwave rings and glow), screen shake, damage flash and rumble. All off by Default

@@ -132,6 +132,8 @@ static void build(void)
 		choice("Tread marks", &settings.fx_treads, onoff_names, 2);
 		choice("Lava bubbles", &settings.fx_lava, onoff_names, 2);
 		choice("Sparkles", &settings.fx_sparkles, onoff_names, 2);
+		choice("Wall marks", &settings.fx_wallmarks, onoff_names, 2);
+		choice("Shell casings", &settings.fx_casings, onoff_names, 2);
 		action("Back", DO_EFFECTS);
 	}
 	else if (page == PAGE_CONTROLS)
@@ -279,7 +281,8 @@ static void activate(item *it)
 			settings.fx_damage = settings.rumble = settings.fx_decals = settings.fx_shadows =
 			settings.fx_lighting = settings.fx_hitflash = settings.fx_gore = settings.fx_crackle =
 			settings.fx_dynshadows = settings.fx_roomglow = settings.fx_relief =
-			settings.fx_scores = settings.fx_treads = settings.fx_lava = settings.fx_sparkles = it->action == DO_ALL_ON;
+			settings.fx_scores = settings.fx_treads = settings.fx_lava = settings.fx_sparkles =
+			settings.fx_wallmarks = settings.fx_casings = it->action == DO_ALL_ON;
 		changed = 1;
 		settings_save();
 		break;

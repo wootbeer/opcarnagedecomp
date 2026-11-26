@@ -32,6 +32,7 @@ void settings_defaults(void)
 	settings.fx_shake = settings.fx_damage = settings.rumble = 0;
 	settings.fx_decals = settings.fx_shadows = settings.fx_hitflash = settings.fx_gore = settings.fx_crackle = 0;
 	settings.fx_scores = settings.fx_treads = settings.fx_lava = settings.fx_sparkles = 0;
+	settings.fx_wallmarks = settings.fx_casings = 0;
 	settings.fx_lighting = LIGHT_OFF;
 	settings.fx_dynshadows = settings.fx_roomglow = settings.fx_relief = 0;
 	settings.fx_intensity = INTENSITY_NORMAL;
@@ -61,7 +62,7 @@ static struct { const char *name; int *value; } flags[] = {
 	{ "fx_hitflash", &settings.fx_hitflash }, { "fx_gore", &settings.fx_gore },
 	{ "fx_dynshadows", &settings.fx_dynshadows }, { "fx_roomglow", &settings.fx_roomglow }, { "fx_relief", &settings.fx_relief },
 	{ "fx_crackle", &settings.fx_crackle }, { "fx_scores", &settings.fx_scores }, { "fx_treads", &settings.fx_treads },
-	{ "fx_lava", &settings.fx_lava }, { "fx_sparkles", &settings.fx_sparkles }, { "shimmer", &settings.shimmer }, { "ao", &settings.ao }, { "aim16", &settings.aim16 }, { "swap_sticks", &settings.swap_sticks }, { "mouse_aim", &settings.mouse_aim } };
+	{ "fx_lava", &settings.fx_lava }, { "fx_sparkles", &settings.fx_sparkles }, { "fx_wallmarks", &settings.fx_wallmarks }, { "fx_casings", &settings.fx_casings }, { "shimmer", &settings.shimmer }, { "ao", &settings.ao }, { "aim16", &settings.aim16 }, { "swap_sticks", &settings.swap_sticks }, { "mouse_aim", &settings.mouse_aim } };
 #define NFLAGS (int)(sizeof flags / sizeof flags[0])
 
 static void path(char *out, size_t size)

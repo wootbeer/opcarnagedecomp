@@ -77,7 +77,8 @@ enum
 	SYS_EV_ROOM,       // a new room is being set up (value: its number)
 	SYS_EV_KILL,       // an enemy blown up: x, y its middle, value how (25 = blood) | width << 8 | points << 16
 	SYS_EV_NUKE,       // the mega bomb picked up: x, y the player
-	SYS_EV_SPAWN       // an enemy comes out of a spawn tunnel: x, y its middle
+	SYS_EV_SPAWN,      // an enemy comes out of a spawn tunnel: x, y its middle
+	SYS_EV_WALLHIT     // a player shot hit a wall: x, y on the wall, value the shot type
 };
 void sys_event(int type, int x, int y, int value);
 
@@ -118,5 +119,6 @@ void sys_playfield(int on);
 void sys_text_input(int on);
 // Level select: on the password screen Up and Down fill in each level's password
 void sys_level_select(char *letters, i16 *xpos);
+static inline int sys_clamp(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
 #endif

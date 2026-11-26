@@ -205,6 +205,8 @@ void pshotwallcollision(void)
 			{
 				if (pshot[count][1] != 6)
 				{
+					if (pshot[count][8] == 0)  // PORT: effects, wall marks
+						sys_event(SYS_EV_WALLHIT, sys_clamp((a1 + a2) >> 1, x1 + 1, x2 - 1), sys_clamp((b1 + b2) >> 1, y1 + 1, y2 - 1), pshot[count][1]);
 					pshot[count][8] = 1;
 				}
 				else if (playershotgraphic2[count] == spritebuffer + bomboffset)
