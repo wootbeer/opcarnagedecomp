@@ -48,6 +48,9 @@ extern volatile int sys_textinput;
 // Set while the app is in the background: the game, timer and sound stop
 extern volatile int sys_hold;
 
+// A key, button or tap, for the Skip waits setting
+void sys_skip_press(void);
+
 // Keyboard: make/break for a keybstatus index (scan code, +128 for E0 keys)
 void sys_send_key(int index, int down);
 

@@ -489,14 +489,14 @@ void title(void)
 		soundplay(a, 0, 41296U, 999, 1);
 		for (count = 80; count >= 0; count -= 16)
 		{
-			if (keybstatus[57] | keybstatus[1] == 1) goto skipintro;
+			if (keybstatus[57] | keybstatus[1] == 1 || sys_skip_active()) goto skipintro;  // PORT: Skip waits
 			checktimer();
 			for (count3 = 0; count3 < count2; count3++)
 				setsprite(spritebuffer + count3 * 1676, count3 * 44 + 4, 60, 192, 0);
 
 			x = count2 * 44 + 4 - count / 2 + (count / 6) * (count2 - 3);
 			y = 60 - (count >> 1);
-			if (keybstatus[57] | keybstatus[1] == 1) goto skipintro;
+			if (keybstatus[57] | keybstatus[1] == 1 || sys_skip_active()) goto skipintro;  // PORT: Skip waits
 			incscale(spritebuffer + count2 * 1676, x, y, count + 44, count + 38, 44, 38);
 			setsprite(spritebuffer + 20000, 80, 39, 192, 0);
 
@@ -521,7 +521,7 @@ void title(void)
 	waitforsoundstop();
 	for (count = 0; count < 3; count++)
 	{
-		if (keybstatus[57] | keybstatus[1] == 1) goto skipintro;
+		if (keybstatus[57] | keybstatus[1] == 1 || sys_skip_active()) goto skipintro;  // PORT: Skip waits
 		checktimer();
 		synctimer();
 	}
@@ -531,7 +531,7 @@ void title(void)
 	waitforsoundstop();
 	for (count = 0; count < 20; count++)
 	{
-		if (keybstatus[57] | keybstatus[1] == 1) goto skipintro;
+		if (keybstatus[57] | keybstatus[1] == 1 || sys_skip_active()) goto skipintro;  // PORT: Skip waits
 		checktimer();
 		synctimer();
 	}

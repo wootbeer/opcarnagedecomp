@@ -77,6 +77,10 @@ enum
 };
 void sys_event(int type, int x, int y, int value);
 
+// True for a moment after a key, button or tap when the Skip waits setting
+// is on: delay() and the waits for speech end early
+int sys_skip_active(void);
+
 // Set while the game wants letters typed (password, high-score name), so the
 // shell can show an on-screen keyboard.
 void sys_text_input(int on);

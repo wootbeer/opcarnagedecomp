@@ -37,6 +37,7 @@ struct sys_settings_t
 	int fx_shake;        // screen shake
 	int fx_damage;       // red flash when hurt
 	int rumble;          // gamepad / phone rumble
+	int skip_waits;      // any key skips logos and screen waits
 };
 
 extern sys_settings_t settings;

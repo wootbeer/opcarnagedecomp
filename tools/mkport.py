@@ -134,6 +134,14 @@ clearhud:
         s = patch(s, '\t\t\t\t\tbombs--;\n', '\t\t\t\t\tbombs--;\n\t\t\t\t\tsys_event(SYS_EV_BOMB, sd[0][9] + 5, sd[0][10] + 5, 0);  // PORT: effects\n', name)
         s = patch(s, 'void playerdeath(void)\n{\n',
                   'void playerdeath(void)\n{\n\tsys_event(SYS_EV_DEATH, sd[0][9] + (sd[0][2] >> 1), sd[0][10] + (sd[0][3] >> 1), 0);  // PORT: effects\n', name)
+    # Skip waits (a setting): any key, button or tap ends the logo and screen waits
+    if name == 'OPTIONS.CPP':
+        s = patch(s, 'if (keybstatus[57] | keybstatus[1] == 1) goto skipintro;',
+                  'if (keybstatus[57] | keybstatus[1] == 1 || sys_skip_active()) goto skipintro;  // PORT: Skip waits', name, count=4)
+    if name == 'SOUND.CPP':
+        for ch in ('dplay1a', 'dplay2', 'dplay3', 'dplay4'):
+            s = patch(s, '\t\tdo ; while (!dws_DSoundStatus(%s.soundnum, &status) ||\n' % ch,
+                      '\t\tdo { if (sys_skip_active()) break; } while (!dws_DSoundStatus(%s.soundnum, &status) ||  // PORT: Skip waits\n' % ch, name)
     if name == 'SOUND.CPP':
         # Borland evaluated arguments right to left, so the ++ in the high-word
         # argument happened before the low word was read. Spell that out.

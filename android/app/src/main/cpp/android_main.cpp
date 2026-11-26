@@ -346,6 +346,7 @@ static void renderthread(void)
 				continue;
 			}
 			int code = pc_scancode(k);
+			if (code && down) sys_skip_press();
 			if (code) sys_send_key(code >= 0x100 ? code - 0x100 + 128 : code, down);
 		}
 		if (menu_is_open())
@@ -364,6 +365,9 @@ static void renderthread(void)
 		else
 		{
 			if ((pad.buttons & ~last_buttons) & PAD_BIT(PAD_START)) menu_open();
+			else if (pad.buttons & ~last_buttons) sys_skip_press();
+			for (int i = 0; i < nt; i++)
+				if (touches[i].action == 0 || touches[i].action == 5) sys_skip_press();
 			menu_pad(0, 0, 0);
 			sys_pad_update(havepad || touched ? &pad : NULL, touched);
 		}

@@ -233,6 +233,7 @@ static void test_hooks(Uint32 start, int w, int h)
 		if (sscanf(script, " %u:%x:%c%n", &ms, &index, &ud, &n) != 3) { script = 0; break; }
 		if (ms > now) break;
 		sys_send_key(index, ud == 'd');
+		if (ud == 'd') sys_skip_press();
 		script += n;
 	}
 	while (menu && *menu)
@@ -413,6 +414,7 @@ int main(int argc, char *argv[])
 					}
 				}
 				else if (e.key.repeat) break;
+				if (e.type == SDL_KEYDOWN) sys_skip_press();
 				{
 					int code = pc_scancode(e.key.keysym.scancode);
 					if (code) sys_send_key(code >= 0x100 ? code - 0x100 + 128 : code, e.type == SDL_KEYDOWN);
@@ -447,6 +449,7 @@ int main(int argc, char *argv[])
 		{
 			static unsigned last_buttons;
 			if ((p.buttons & ~last_buttons) & PAD_BIT(PAD_START)) set_menu(1);
+			else if (p.buttons & ~last_buttons) sys_skip_press();
 			sys_pad_update(pad ? &p : NULL, 0);
 			menu_pad(0, 0, 0);
 			last_buttons = p.buttons;

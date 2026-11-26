@@ -3,6 +3,7 @@
 #include "sys.h"
 #include "CARNAGE.H"
 #include "plat.h"
+#include "settings.h"
 #include <time.h>
 #include <stdarg.h>
 
@@ -33,7 +34,15 @@ void delay(u16 milliseconds)
 {
 	u32 ms = milliseconds;
 	if (sys_fastclock_running) ms /= 16;
-	plat_delay(ms);
+	// in small steps so Skip waits can end it
+	uint64_t end = plat_ticks_us() + ms * 1000ull;
+	for (;;)
+	{
+		uint64_t now = plat_ticks_us();
+		if (now >= end || sys_skip_active()) break;
+		uint64_t left = (end - now) / 1000;
+		plat_delay(left < 5 ? (unsigned)left + 1 : 5);
+	}
 	while (sys_hold) plat_delay(10);
 }
 
@@ -81,4 +90,18 @@ void sys_log(const char *fmt, ...)
 	va_start(ap, fmt);
 	plat_logv(fmt, ap);
 	va_end(ap);
+}
+
+// Skip waits: the shell calls sys_skip_press on any key, button or tap
+static volatile uint64_t skip_at;
+
+void sys_skip_press(void)
+{
+	if (settings.skip_waits) skip_at = plat_ticks_us();
+}
+
+int sys_skip_active(void)
+{
+	uint64_t at = skip_at;
+	return at && plat_ticks_us() - at < 300000;
 }

@@ -398,13 +398,13 @@ void waitforsoundstop(void)
 
 	if (soundhardware == 1 && soundon == 1)
 	{
-		do ; while (!dws_DSoundStatus(dplay1a.soundnum, &status) ||
+		do { if (sys_skip_active()) break; } while (!dws_DSoundStatus(dplay1a.soundnum, &status) ||  // PORT: Skip waits
 			status == 1);
-		do ; while (!dws_DSoundStatus(dplay2.soundnum, &status) ||
+		do { if (sys_skip_active()) break; } while (!dws_DSoundStatus(dplay2.soundnum, &status) ||  // PORT: Skip waits
 			status == 1);
-		do ; while (!dws_DSoundStatus(dplay3.soundnum, &status) ||
+		do { if (sys_skip_active()) break; } while (!dws_DSoundStatus(dplay3.soundnum, &status) ||  // PORT: Skip waits
 			status == 1);
-		do ; while (!dws_DSoundStatus(dplay4.soundnum, &status) ||
+		do { if (sys_skip_active()) break; } while (!dws_DSoundStatus(dplay4.soundnum, &status) ||  // PORT: Skip waits
 			status == 1);
 	}
 	else
