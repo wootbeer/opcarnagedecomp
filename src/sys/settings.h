@@ -19,6 +19,7 @@ enum
 enum { ACT_NONE, ACT_FIRE, ACT_ESC, ACT_BOMB, ACT_WEAPON, ACT_PAUSE, ACT_COUNT };
 
 enum { DISPLAY_DEFAULT, DISPLAY_STRETCH, DISPLAY_INTEGER, DISPLAY_COUNT };
+enum { IMPACTS_OFF, IMPACTS_ON, IMPACTS_BRUTAL, IMPACTS_COUNT };
 enum { REVERB_OFF, REVERB_LOW, REVERB_MEDIUM, REVERB_HIGH, REVERB_COUNT };
 enum { WIDE_OFF, WIDE_16_9, WIDE_FULL, WIDE_COUNT };
 enum { TOUCH_AUTO, TOUCH_ALWAYS, TOUCH_OFF, TOUCH_COUNT };
@@ -54,7 +55,10 @@ struct sys_settings_t
 	int stereo;          // sounds come from where they happen
 	int reverb;          // REVERB_*
 	int bass;            // bass boost
-	int impacts;         // low booms under explosions, thuds on hits, music dips
+	int impacts;         // IMPACTS_*: booms under explosions, kicks under shots, thuds on hits, music dips
+	int music_volume;    // percent, of Volume
+	int fx_volume;
+	int voice_volume;
 	// Accessibility
 	int reduce_flash;    // softer flashes
 	int reduce_motion;   // no shake or shockwaves

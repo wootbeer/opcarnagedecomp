@@ -33,7 +33,9 @@ void settings_defaults(void)
 	settings.color = COLOR_DEFAULT;
 	settings.brightness = 100;
 	settings.reduce_flash = settings.reduce_motion = 0;
-	settings.more_voices = settings.stereo = settings.bass = settings.impacts = 0;
+	settings.more_voices = settings.stereo = settings.bass = 0;
+	settings.impacts = IMPACTS_OFF;
+	settings.music_volume = settings.fx_volume = settings.voice_volume = 100;
 	settings.reverb = REVERB_OFF;
 }
 
@@ -44,7 +46,7 @@ static struct { const char *name; int *value; } flags[] = {
 	{ "fx_damage", &settings.fx_damage }, { "rumble", &settings.rumble },
 	{ "skip", &settings.skip_waits }, { "reduce_flash", &settings.reduce_flash },
 	{ "reduce_motion", &settings.reduce_motion }, { "more_voices", &settings.more_voices },
-	{ "stereo", &settings.stereo }, { "bass", &settings.bass }, { "impacts", &settings.impacts } };
+	{ "stereo", &settings.stereo }, { "bass", &settings.bass } };
 #define NFLAGS (int)(sizeof flags / sizeof flags[0])
 
 static void path(char *out, size_t size)
@@ -83,6 +85,10 @@ void settings_load(void)
 		else if (!strcmp(key, "color")) settings.color = v;
 		else if (!strcmp(key, "brightness")) settings.brightness = v;
 		else if (!strcmp(key, "reverb")) settings.reverb = v;
+		else if (!strcmp(key, "impacts")) settings.impacts = v;
+		else if (!strcmp(key, "music_volume")) settings.music_volume = v;
+		else if (!strcmp(key, "fx_volume")) settings.fx_volume = v;
+		else if (!strcmp(key, "voice_volume")) settings.voice_volume = v;
 		else if (!strncmp(key, "map_", 4))
 		{
 			for (int i = 0; i < PAD_NREMAP; i++)
@@ -106,6 +112,10 @@ void settings_load(void)
 	clamp(&settings.color, 0, COLOR_COUNT - 1);
 	clamp(&settings.brightness, 50, 150);
 	clamp(&settings.reverb, 0, REVERB_COUNT - 1);
+	clamp(&settings.impacts, 0, IMPACTS_COUNT - 1);
+	clamp(&settings.music_volume, 0, 100);
+	clamp(&settings.fx_volume, 0, 100);
+	clamp(&settings.voice_volume, 0, 100);
 }
 
 void settings_save(void)
@@ -120,7 +130,9 @@ void settings_save(void)
 		settings.touch_mode, settings.touch_size, settings.touch_opacity);
 	for (int i = 0; i < PAD_NREMAP; i++) fprintf(f, "map_%s=%d\n", map_names[i], settings.map[i]);
 	for (int i = 0; i < NFLAGS; i++) fprintf(f, "%s=%d\n", flags[i].name, *flags[i].value);
-	fprintf(f, "screen_filter=%d\nbloom=%d\ncolor=%d\nbrightness=%d\nreverb=%d\n",
-		settings.screen_filter, settings.bloom, settings.color, settings.brightness, settings.reverb);
+	fprintf(f, "screen_filter=%d\nbloom=%d\ncolor=%d\nbrightness=%d\nreverb=%d\nimpacts=%d\n",
+		settings.screen_filter, settings.bloom, settings.color, settings.brightness, settings.reverb, settings.impacts);
+	fprintf(f, "music_volume=%d\nfx_volume=%d\nvoice_volume=%d\n",
+		settings.music_volume, settings.fx_volume, settings.voice_volume);
 	fclose(f);
 }

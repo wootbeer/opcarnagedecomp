@@ -30,6 +30,7 @@ static int nitems;
 
 static const char *const display_names[] = { "Default", "Stretch", "Integer" };
 static const char *const wide_names[] = { "Off", "16:9", "Full" };
+static const char *const impact_names[] = { "Off", "On", "Brutal" };
 static const char *const reverb_names[] = { "Off", "Low", "Medium", "High" };
 static const char *const onoff_names[] = { "Off", "On" };
 static const char *const touch_names[] = { "Auto", "Always", "Off" };
@@ -106,11 +107,14 @@ static void build(void)
 	else if (page == PAGE_SOUND)
 	{
 		number("Volume", &settings.volume, 0, 10, 11);
-		choice("More voices", &settings.more_voices, onoff_names, 2);
+		number("Music", &settings.music_volume, 0, 10, 11);
+		number("Sound effects", &settings.fx_volume, 0, 10, 11);
+		number("Voices", &settings.voice_volume, 0, 10, 11);
+		choice("More channels", &settings.more_voices, onoff_names, 2);
 		choice("Stereo", &settings.stereo, onoff_names, 2);
 		choice("Reverb", &settings.reverb, reverb_names, REVERB_COUNT);
 		choice("Bass boost", &settings.bass, onoff_names, 2);
-		choice("Heavy impacts", &settings.impacts, onoff_names, 2);
+		choice("Heavy impacts", &settings.impacts, impact_names, IMPACTS_COUNT);
 		action("Back", DO_BACK);
 	}
 	else if (page == PAGE_ACCESS)

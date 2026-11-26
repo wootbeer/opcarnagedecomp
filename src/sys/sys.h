@@ -54,6 +54,10 @@ extern volatile int sys_hold;
 // The Sound settings hear the game's effects events too (dws.cpp)
 void sound_event(int type, int x, int value);
 
+// Something was loaded at p; voice: from the game's voice store (the
+// announcer). For the Voices volume.
+void sys_sound_loaded(const void *p, int voice);
+
 // A key, button or tap, for the Skip waits setting
 void sys_skip_press(void);
 

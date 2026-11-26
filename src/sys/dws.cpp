@@ -5,13 +5,16 @@
 // With the Sound settings at Default it sounds like the original: four
 // voices, the game's channels each cut off their last sound, and the 8-bit
 // mix clips. The settings add:
-//   More voices    8 voices; a new sound on channel 3 or 4 lets the last one
+//   Music, Sound effects, Voices   a level for each (Voices: the announcer
+//                  and the player's shouts)
+//   More channels  8 voices; a new sound on channel 3 or 4 lets the last one
 //                  ring out (looping sounds are still cut)
 //   Stereo         each sound panned to where it happens on screen
 //   Reverb         a small room reverb on the sound effects (not the music)
 //   Bass boost     a low shelf on everything
-//   Heavy impacts  a low boom under explosions and bombs, a thud on hits and
-//                  shots, and the music dips for a moment on big ones
+//   Heavy impacts  a kick under every shot and more body on the gun, a low
+//                  boom under explosions and bombs, thuds on hits, and the
+//                  music dips for a moment on big ones. Brutal: more of all
 
 #include "sys.h"
 #include "CARNAGE.H"
@@ -32,9 +35,13 @@ struct voice
 	u32 length, pos;
 	u16 count, priority, soundnum;
 	u32 started;
-	int music;          // channel 1: the music and the big stings, kept dry
+	int kind;           // KIND_*
 	float left, right;  // pan gains
 };
+
+// What a voice is playing: the Music, Sound effects and Voices levels, and
+// the player's gun gets the most body from Heavy impacts
+enum { KIND_FX, KIND_GUN, KIND_MUSIC, KIND_VOICE };
 
 static voice voices[NVOICES];
 static int device;
@@ -44,6 +51,16 @@ static int inhook;
 
 void sys_audio_lock(void) { if (device) plat_audio_lock(); }
 void sys_audio_unlock(void) { if (device) plat_audio_unlock(); }
+
+// The announcer's clips are copied from the voice store into a buffer before
+// they're played; anything else loaded there makes it a sound effect again
+static const void *voice_buffer;
+
+void sys_sound_loaded(const void *p, int voice)
+{
+	if (voice) voice_buffer = p;
+	else if (p == voice_buffer) voice_buffer = NULL;
+}
 
 // ---- where sounds come from (Stereo) ----------------------------------------
 
@@ -133,6 +150,8 @@ void sound_event(int type, int x, int value)
 {
 	if (type != SYS_EV_FIRE && type != SYS_EV_HURT && type != SYS_EV_DEATH) sys_sound_at(x);
 	if (!settings.impacts || !device) return;
+	// Brutal: louder and longer
+	float a = settings.impacts == IMPACTS_BRUTAL ? 1.45f : 1, t = settings.impacts == IMPACTS_BRUTAL ? 1.3f : 1;
 	uint64_t now = plat_ticks_us();
 	sys_audio_lock();
 	switch (type)
@@ -140,36 +159,36 @@ void sound_event(int type, int x, int value)
 	case SYS_EV_EXPLODE:
 	{
 		float s = value / 32.0f;   // 10, 16 or 32 pixels
-		start_boom(x, 85, 32, 0.35f + 0.35f * s, 0.30f + 0.45f * s, 0.25f + 0.35f * s, 0);
-		if (value >= 32) dip_music(0.55f);
+		start_boom(x, 80, 30, (0.4f + 0.5f * s) * t, (0.4f + 0.6f * s) * a, (0.3f + 0.45f * s) * a, 0.1f * s * a);
+		if (value >= 32) dip_music(0.5f);
 		break;
 	}
 	case SYS_EV_BOMB:
-		start_boom(x, 70, 25, 1.1f, 0.9f, 0.7f, 0);
-		dip_music(0.35f);
+		start_boom(x, 65, 22, 1.3f * t, 1.0f * a, 0.8f * a, 0.15f);
+		dip_music(0.3f);
 		break;
 	case SYS_EV_DEATH:
-		start_boom(x, 75, 28, 0.9f, 0.8f, 0.5f, 0);
-		dip_music(0.4f);
+		start_boom(x, 70, 25, 1.0f * t, 0.9f * a, 0.6f * a, 0.1f);
+		dip_music(0.35f);
 		break;
 	case SYS_EV_BLOOD:
-		start_boom(x, 110, 50, 0.25f, 0.30f, 0.15f, 0);
+		start_boom(x, 110, 45, 0.3f * t, 0.4f * a, 0.2f * a, 0.05f);
 		break;
 	case SYS_EV_HURT:
-		start_boom(x, 120, 60, 0.18f, 0.35f, 0.1f, 0.2f);
+		start_boom(x, 120, 55, 0.22f * t, 0.5f * a, 0.15f * a, 0.25f);
 		break;
 	case SYS_EV_HIT:
 		if (now - last_hit > 35000)   // a stream of hits: one thud each 35 ms
 		{
 			last_hit = now;
-			start_boom(x, 160, 70, 0.08f, 0.18f, 0.05f, 0.18f);
+			start_boom(x, 150, 60, 0.1f * t, 0.28f * a, 0.08f * a, 0.22f);
 		}
 		break;
 	case SYS_EV_FIRE:
-		if (now - last_fire > 50000)   // a little kick under the shots
+		if (now - last_fire > 45000)   // a kick under every shot
 		{
 			last_fire = now;
-			start_boom(x, 140, 60, 0.06f, 0.12f, 0, 0);
+			start_boom(x, 130, 45, 0.12f * t, 0.38f * a, 0.1f * a, 0.06f);
 		}
 		break;
 	}
@@ -289,18 +308,26 @@ static int step(voice *vc, int *sample)
 	return 0;
 }
 
+// The Music, Sound effects and Voices levels, percent
+static int kind_volume(int kind)
+{
+	return kind == KIND_MUSIC ? settings.music_volume : kind == KIND_VOICE ? settings.voice_volume : settings.fx_volume;
+}
+
 // Default: as the original, the 8-bit sum clipped like the Sound Blaster's DAC
 static void mix_default(short *out, int n, int volume)
 {
+	int level[4];
+	for (int k = 0; k < 4; k++) level[k] = kind_volume(k);
 	for (int i = 0; i < n; i++)
 	{
 		int sum = 0, ended = 0;
 		for (int v = 0; v < NVOICES; v++)
 		{
 			if (!voices[v].active) continue;
-			int s;
+			int s, l = level[voices[v].kind];
 			ended |= step(&voices[v], &s);
-			sum += s;
+			sum += l == 100 ? s : s * l / 100;
 		}
 		if (sum > 127) sum = 127;
 		if (sum < -128) sum = -128;
@@ -320,10 +347,19 @@ static void mix_enhanced(short *out, int n, int volume)
 	if (rv != last_reverb) { reverb_setup(); last_reverb = rv; }
 	if (settings.bass != last_bass) { shelf_setup(150, 9); last_bass = settings.bass; }
 	float gain = volume / 256.0f;
+	float level[4];
+	for (int k = 0; k < 4; k++) level[k] = kind_volume(k) / 100.0f;
+	// Heavy impacts: the low end of the gun and the other effects, added again
+	float gun_body = settings.impacts == IMPACTS_BRUTAL ? 1.8f : settings.impacts ? 1.1f : 0;
+	float fx_body = settings.impacts == IMPACTS_BRUTAL ? 0.9f : settings.impacts ? 0.5f : 0;
+	static float body_lp[2][2][2];   // [gun, others][left, right][two poles]
+	// with the impacts' extra low end, a little lower before the limiter so
+	// the hits keep their punch instead of being squashed
+	float trim = gain * (settings.impacts == IMPACTS_BRUTAL ? 0.72f : settings.impacts ? 0.82f : 1);
 
 	for (int i = 0; i < n; i++)
 	{
-		float l = 0, r = 0, music = 0;
+		float l = 0, r = 0, gl = 0, gr = 0, music = 0;
 		int ended = 0;
 		for (int v = 0; v < NVOICES; v++)
 		{
@@ -331,10 +367,28 @@ static void mix_enhanced(short *out, int n, int volume)
 			if (!vc->active) continue;
 			int s;
 			ended |= step(vc, &s);
-			float f = s / 128.0f;
-			if (vc->music) music += f;
+			float f = s / 128.0f * level[vc->kind];
+			if (vc->kind == KIND_MUSIC) music += f;
+			else if (vc->kind == KIND_GUN) { gl += f * vc->left; gr += f * vc->right; }
 			else { l += f * vc->left; r += f * vc->right; }
 		}
+		if (gun_body > 0)
+		{
+			// about 200 Hz, two poles
+			float in[2][2] = { { gl, gr }, { l, r } }, body[2] = { 0, 0 };
+			for (int b = 0; b < 2; b++)
+				for (int c = 0; c < 2; c++)
+				{
+					float *p = body_lp[b][c];
+					p[0] += (in[b][c] - p[0]) * 0.145f;
+					p[1] += (p[0] - p[1]) * 0.145f;
+					body[c] += p[1] * (b == 0 ? gun_body : fx_body);
+				}
+			l += body[0];
+			r += body[1];
+		}
+		l += gl;
+		r += gr;
 
 		float bl = 0, br = 0;
 		for (int k = 0; k < NBOOMS; k++)
@@ -350,8 +404,8 @@ static void mix_enhanced(short *out, int n, int volume)
 			b->rumble *= b->rumble_decay;
 			b->crack *= b->crack_decay;
 			if (b->amp < 0.001f && b->rumble < 0.001f) b->active = 0;
-			bl += s * b->left;
-			br += s * b->right;
+			bl += s * b->left * level[KIND_FX];
+			br += s * b->right * level[KIND_FX];
 		}
 		duck += (duck_target - duck) * (duck_target < duck ? 0.01f : 0.0004f);   // quick down, slow back
 		duck_target += (1 - duck_target) * 0.0006f;
@@ -369,8 +423,8 @@ static void mix_enhanced(short *out, int n, int volume)
 			left = shelf_run(0, left) * 0.65f;   // room for the boost
 			right = shelf_run(1, right) * 0.65f;
 		}
-		out[i * 2] = (short)(limit(left * gain) * 32767);
-		out[i * 2 + 1] = (short)(limit(right * gain) * 32767);
+		out[i * 2] = (short)(limit(left * trim) * 32767);
+		out[i * 2 + 1] = (short)(limit(right * trim) * 32767);
 		if (ended) voice_ended();
 	}
 }
@@ -482,8 +536,12 @@ i16 dws_DPlay(dws_DPLAY far *dplay)
 			vc->priority = dplay->priority;
 			vc->soundnum = num;
 			vc->started = playcounter++;
-			vc->music = dplay == &dplay1a || dplay == &dplay1b;
-			pan_gains(vc->music ? -1 : x, &vc->left, &vc->right);
+			if (dplay == &dplay1a || dplay == &dplay1b) vc->kind = KIND_MUSIC;
+			else if ((voice_buffer && dplay->snd == voice_buffer) || dplay->snd == soundbuffer + sound_ouhoffset
+				|| dplay->snd == soundbuffer + sound_yehaoffset) vc->kind = KIND_VOICE;
+			else if (dplay == &dplay2) vc->kind = KIND_GUN;
+			else vc->kind = KIND_FX;
+			pan_gains(vc->kind == KIND_MUSIC ? -1 : x, &vc->left, &vc->right);
 			vc->active = 1;
 		}
 	}

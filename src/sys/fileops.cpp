@@ -79,6 +79,7 @@ void loadfile(char far *filename, char far *buffer, u16 nofbytes)
 	handle2 = openfile(filename);
 	readfile(buffer, nofbytes, handle2);
 	closefile(handle2);
+	sys_sound_loaded(buffer, 0);
 }
 
 // lines 29-122

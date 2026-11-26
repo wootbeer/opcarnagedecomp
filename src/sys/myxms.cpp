@@ -68,5 +68,6 @@ char transferfromXMS(u16 size, u16 handle, u16 XMSoffset1, u16 XMSoffset2, char 
 	unsigned char *p = xmsaddress(handle, XMSoffset1, XMSoffset2, size);
 	if (!p) { XMSerror = 0xA7; return 1; }
 	memcpy(pointer, p, size);
+	sys_sound_loaded(pointer, handle == voiceXMShandle);   // for the Voices volume
 	return 0;
 }
