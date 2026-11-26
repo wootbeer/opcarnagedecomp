@@ -6,7 +6,10 @@
 #include <math.h>
 #include <string.h>
 
-static GLuint box_prog, text_prog, font_tex;
+void sys_log(const char *fmt, ...);
+
+static GLuint box_prog, text_prog, rect_prog, font_tex;
+static GLint r_screen;
 static GLint b_screen, b_color, b_half, b_corner, b_ring, b_style, t_screen, t_color;
 
 static const char *vs_src =
@@ -39,6 +42,28 @@ static const char *box_fs =
 	"	gl_FragColor = vec4(u_color.rgb, inside * u_color.a + rim * 0.3 * clamp(u_color.a * 4.0, 0.0, 1.0));\n"
 	"}\n";
 
+// Plain rectangles (the effects' pixels) go out in batches: one draw for many,
+// not one each. Weak phones (Mali, older Samsungs) choke on thousands of draws.
+static const char *rect_vs =
+	"attribute vec2 a_pos;\n"
+	"attribute vec4 a_color;\n"
+	"uniform vec2 u_screen;\n"
+	"varying vec4 v_color;\n"
+	"void main() {\n"
+	"	v_color = a_color;\n"
+	"	gl_Position = vec4(a_pos.x / u_screen.x * 2.0 - 1.0, 1.0 - a_pos.y / u_screen.y * 2.0, 0.0, 1.0);\n"
+	"}\n";
+
+static const char *rect_fs =
+	"varying vec4 v_color;\n"
+	"void main() {\n"
+	"	gl_FragColor = v_color;\n"
+	"}\n";
+
+#define MAXRECTS 2048
+static GLfloat rect_pos[MAXRECTS * 6 * 2], rect_col[MAXRECTS * 6 * 4];
+static int nrects;
+
 static const char *text_fs =
 	"uniform sampler2D u_font;\n"
 	"uniform vec4 u_color;\n"
@@ -53,17 +78,36 @@ static GLuint compile(GLenum type, const char *src)
 	GLuint s = glCreateShader(type);
 	glShaderSource(s, 2, parts, NULL);
 	glCompileShader(s);
+	GLint ok = 0;
+	glGetShaderiv(s, GL_COMPILE_STATUS, &ok);
+	if (!ok)
+	{
+		char log[1024];
+		glGetShaderInfoLog(s, sizeof log, NULL, log);
+		sys_log("draw2d shader: %s", log);
+	}
 	return s;
 }
 
-static GLuint link(const char *vs, const char *fs)
+static GLuint link(const char *vs, const char *fs, const char *second = "a_local")
 {
 	GLuint p = glCreateProgram();
-	glAttachShader(p, compile(GL_VERTEX_SHADER, vs));
-	glAttachShader(p, compile(GL_FRAGMENT_SHADER, fs));
+	GLuint v = compile(GL_VERTEX_SHADER, vs), f = compile(GL_FRAGMENT_SHADER, fs);
+	glAttachShader(p, v);
+	glAttachShader(p, f);
 	glBindAttribLocation(p, 0, "a_pos");
-	glBindAttribLocation(p, 1, "a_local");
+	glBindAttribLocation(p, 1, second);
 	glLinkProgram(p);
+	glDeleteShader(v);
+	glDeleteShader(f);
+	GLint ok = 0;
+	glGetProgramiv(p, GL_LINK_STATUS, &ok);
+	if (!ok)
+	{
+		char log[1024];
+		glGetProgramInfoLog(p, sizeof log, NULL, log);
+		sys_log("draw2d link: %s", log);
+	}
 	return p;
 }
 
@@ -76,6 +120,9 @@ void draw2d_setup(void)
 	b_corner = glGetUniformLocation(box_prog, "u_corner");
 	b_ring = glGetUniformLocation(box_prog, "u_ring");
 	b_style = glGetUniformLocation(box_prog, "u_style");
+
+	rect_prog = link(rect_vs, rect_fs, "a_color");
+	r_screen = glGetUniformLocation(rect_prog, "u_screen");
 
 	text_prog = link(vs_src, text_fs);
 	t_screen = glGetUniformLocation(text_prog, "u_screen");
@@ -103,10 +150,24 @@ void draw2d_setup(void)
 	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 95 * 8, 16, 0, GL_RGBA, GL_UNSIGNED_BYTE, atlas);
 }
 
-static int screen_w, screen_h, current;   // current program: 1 box, 2 text
+static int screen_w, screen_h, current;   // current program: 1 box, 2 text, 3 rects
+
+// draw the rectangles waiting in the batch
+static void flush(void)
+{
+	if (nrects == 0) return;
+	glUseProgram(rect_prog);
+	glUniform2f(r_screen, (GLfloat)screen_w, (GLfloat)screen_h);
+	glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, rect_pos);
+	glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, 0, rect_col);
+	glDrawArrays(GL_TRIANGLES, 0, nrects * 6);
+	nrects = 0;
+	current = 3;
+}
 
 void draw2d_begin(int w, int h)
 {
+	flush();
 	screen_w = w;
 	screen_h = h;
 	current = 0;
@@ -122,6 +183,7 @@ void draw2d_begin(int w, int h)
 
 void draw2d_end(void)
 {
+	flush();
 	glDisableVertexAttribArray(1);
 	glDisable(GL_BLEND);
 }
@@ -137,6 +199,7 @@ static void quad(float x0, float y0, float x1, float y1, float u0, float v0, flo
 
 static void use_box(void)
 {
+	flush();
 	if (current != 1)
 	{
 		glUseProgram(box_prog);
@@ -157,12 +220,12 @@ void draw2d_box(float x, float y, float hw, float hh, float corner, float r, flo
 
 void draw2d_rect(float x0, float y0, float x1, float y1, float r, float g, float b, float a)
 {
-	use_box();
-	glUniform1f(b_style, 3.0f);
-	glUniform4f(b_color, r, g, b, a);
-	glUniform1f(b_ring, 0);
-	quad(x0, y0, x1, y1, 0, 0, 0, 0);
-	glUniform1f(b_style, 0);
+	if (nrects == MAXRECTS) flush();
+	GLfloat *v = rect_pos + nrects * 12, *c = rect_col + nrects * 24;
+	const GLfloat xy[12] = { x0, y0, x1, y0, x0, y1, x1, y0, x1, y1, x0, y1 };
+	memcpy(v, xy, sizeof xy);
+	for (int i = 0; i < 6; i++) { c[i * 4] = r; c[i * 4 + 1] = g; c[i * 4 + 2] = b; c[i * 4 + 3] = a; }
+	nrects++;
 }
 
 void draw2d_dot(float x, float y, float radius, int soft, float r, float g, float b, float a)
@@ -187,6 +250,7 @@ void draw2d_ring(float x, float y, float radius, float thickness, float r, float
 
 void draw2d_additive(int on)
 {
+	flush();
 	glBlendFunc(GL_SRC_ALPHA, on ? GL_ONE : GL_ONE_MINUS_SRC_ALPHA);
 }
 
@@ -197,6 +261,7 @@ float draw2d_text_width(const char *s, float scale)
 
 void draw2d_text(const char *s, float x, float y, float scale, int align, float r, float g, float b, float a)
 {
+	flush();
 	if (current != 2)
 	{
 		glUseProgram(text_prog);

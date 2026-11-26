@@ -160,24 +160,58 @@ static void gl_teardown(void)
 	surface = EGL_NO_SURFACE;
 }
 
+// Pick a plain colour config: 8 bits a channel if there is one (RGB565 on
+// the oldest phones), no depth, stencil or multisampling. Some drivers list
+// heavy configs first, and some (older Mali, Samsung) show a black or
+// wrong-coloured screen unless the window is told the config's format.
+static EGLConfig choose_config(EGLDisplay d)
+{
+	static const EGLint attr[] = {
+		EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT, EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
+		EGL_RED_SIZE, 5, EGL_GREEN_SIZE, 6, EGL_BLUE_SIZE, 5, EGL_NONE };
+	EGLConfig configs[64];
+	EGLint n = 0;
+	if (!eglChooseConfig(d, attr, configs, 64, &n) || n < 1) return NULL;
+	EGLConfig best = configs[0];
+	int best_score = -1000;
+	for (int i = 0; i < n; i++)
+	{
+		EGLint r, g, b, a, depth, stencil, samples;
+		eglGetConfigAttrib(d, configs[i], EGL_RED_SIZE, &r);
+		eglGetConfigAttrib(d, configs[i], EGL_GREEN_SIZE, &g);
+		eglGetConfigAttrib(d, configs[i], EGL_BLUE_SIZE, &b);
+		eglGetConfigAttrib(d, configs[i], EGL_ALPHA_SIZE, &a);
+		eglGetConfigAttrib(d, configs[i], EGL_DEPTH_SIZE, &depth);
+		eglGetConfigAttrib(d, configs[i], EGL_STENCIL_SIZE, &stencil);
+		eglGetConfigAttrib(d, configs[i], EGL_SAMPLES, &samples);
+		int score = (r == 8 && g == 8 && b == 8 ? 100 : 0) - (a ? 1 : 0) - (depth ? 4 : 0) - (stencil ? 4 : 0) - samples * 10;
+		if (score > best_score) { best_score = score; best = configs[i]; }
+	}
+	return best;
+}
+
 static int gl_setup(ANativeWindow *win)
 {
-	static const EGLint config_attr[] = {
-		EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT, EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
-		EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_NONE };
 	static const EGLint context_attr[] = { EGL_CONTEXT_CLIENT_VERSION, 2, EGL_NONE };
 	EGLConfig config;
-	EGLint n = 0;
+	EGLint format = 0;
 
 	display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
-	eglInitialize(display, NULL, NULL);
-	if (!eglChooseConfig(display, config_attr, &config, 1, &n) || n < 1) goto fail;
+	if (!eglInitialize(display, NULL, NULL)) goto fail;
+	config = choose_config(display);
+	if (!config) goto fail;
+	if (eglGetConfigAttrib(display, config, EGL_NATIVE_VISUAL_ID, &format) && format)
+		ANativeWindow_setBuffersGeometry(win, 0, 0, format);
 	context = eglCreateContext(display, config, EGL_NO_CONTEXT, context_attr);
 	if (context == EGL_NO_CONTEXT) goto fail;
 	surface = eglCreateWindowSurface(display, config, win, NULL);
 	if (surface == EGL_NO_SURFACE) goto fail;
 	if (!eglMakeCurrent(display, surface, surface, context)) goto fail;
 	eglSwapInterval(display, 1);
+	{
+		const char *renderer = (const char *)glGetString(GL_RENDERER), *version = (const char *)glGetString(GL_VERSION);
+		__android_log_print(ANDROID_LOG_INFO, "Carnage", "GL: %s | %s", renderer ? renderer : "?", version ? version : "?");
+	}
 	render_setup();
 	return 1;
 

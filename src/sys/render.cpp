@@ -286,6 +286,9 @@ static const char *hud_src =
 // Layers: put the room's picture together. Texture rows: the game's frame has
 // the top at v = 0, the layers drawn with draw2d have it at v = 1.
 static const char *compose_src =
+	"#ifdef GL_FRAGMENT_PRECISION_HIGH\n"   // distances in game pixels overflow mediump (half floats on Mali)
+	"precision highp float;\n"
+	"#endif\n"
 	"uniform sampler2D Game;\n"     // alpha: 0 background, 0.5 a sprite, 1 a sprite flashing (hit)
 	"uniform sampler2D Decals;\n"   // premultiplied
 	"uniform sampler2D Lights;\n"
@@ -349,7 +352,8 @@ static const char *compose_src =
 	"		vec3 glow = UseGlow > 0.0 ? texture2D(Glow, vec2(v_uv.x, 1.0 - v_uv.y)).rgb * UseGlow * (1.0 - 0.85 * hot(g)) * (1.0 - 0.3 * step(0.25, c.a)) : vec3(0.0);\n"   // on what's around the lava, not the lava; a little less on the sprites
 	"		if (MainLight.z > 0.0) {\n"   // shadows thrown away from the strongest light
 	"			vec2 to = g * vec2(320.0, 200.0) - MainLight.xy;\n"
-	"			float d = length(to);\n"
+	"			float d = length(to * 0.01) * 100.0;\n"   // scaled: no overflow even in mediump
+
 	"			float fall = MainLight.z * clamp(1.0 - d / 140.0, 0.0, 1.0);\n"
 	"			if (fall > 0.0 && d > 0.5) {\n"
 	"				vec2 step1 = to / d / vec2(320.0, 200.0);\n"
@@ -705,7 +709,7 @@ static GLuint compose(int wide)
 	glUniform1i(glGetUniformLocation(p, "Occlusion"), 3);
 	glUniform1f(glGetUniformLocation(p, "UseAO"), settings.ao ? 1.0f : 0.0f);
 	glUniform1f(glGetUniformLocation(p, "Shimmer"),
-		settings.shimmer ? 0.001f + (float)fmod(effects_clock(), 600.0) : 0.0f);
+		settings.shimmer ? 0.001f + (float)fmod(effects_clock(), 6.283185307) : 0.0f);   // one turn: mediump GPUs (Mali) lose big numbers
 	if (settings.ao) update_occlusion();
 	{
 		float lx = 0, ly = 0, strength = settings.fx_dynshadows && !settings.reduce_flash ? effects_main_light(&lx, &ly) : 0;

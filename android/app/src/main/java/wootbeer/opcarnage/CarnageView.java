@@ -19,6 +19,8 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.InputMethodManager;
 
+import java.util.HashMap;
+
 /**
  * The game's screen. Drawing happens on a native render thread (android_main.cpp); this
  * view hands it the surface and passes on keys, touches, the gamepad and pause/resume, and
@@ -40,6 +42,13 @@ public class CarnageView extends SurfaceView implements SurfaceHolder.Callback,
 	private float lx, ly, rx, ry, lt, rt;
 	private boolean padConnected;
 	private volatile int lastPadDevice = -1;   // the gamepad used last, for rumble
+
+	/** Which axes a gamepad uses for its right stick and triggers (they differ by make). */
+	private static final class PadAxes {
+		int rightX = MotionEvent.AXIS_Z, rightY = MotionEvent.AXIS_RZ;
+		int leftTrigger = -1, rightTrigger = -1;
+	}
+	private final HashMap<Integer, PadAxes> padAxes = new HashMap<>();
 
 	public CarnageView(CarnageActivity activity) {
 		super(activity);
@@ -84,13 +93,65 @@ public class CarnageView extends SurfaceView implements SurfaceHolder.Callback,
 
 	// ---- gamepads ----
 
+	/**
+	 * A real gamepad: gamepad buttons, or a joystick with sticks. Some phones list
+	 * fingerprint readers and other built-in parts as joysticks, which would hide the
+	 * touch controls.
+	 */
 	private static boolean isGamepad(InputDevice device) {
 		if (device == null || device.isVirtual()) {
 			return false;
 		}
 		int sources = device.getSources();
-		return (sources & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
-				|| (sources & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK;
+		boolean stick = device.getMotionRange(MotionEvent.AXIS_X, InputDevice.SOURCE_JOYSTICK) != null
+				&& device.getMotionRange(MotionEvent.AXIS_Y, InputDevice.SOURCE_JOYSTICK) != null;
+		if ((sources & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK && stick) {
+			return true;
+		}
+		if ((sources & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD) {
+			boolean[] has = device.hasKeys(KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B,
+					KeyEvent.KEYCODE_BUTTON_START);
+			return stick || has[0] || has[1] || has[2];
+		}
+		return false;
+	}
+
+	/**
+	 * Work out a gamepad's right stick and triggers from the axes it has: sticks go from -1
+	 * to 1, triggers from 0. Most use Z/RZ for the stick, some RX/RY (and then Z/RZ or
+	 * RX/RY can be the triggers); triggers are LTRIGGER/RTRIGGER, BRAKE/GAS, or one of those pairs.
+	 */
+	private PadAxes axesFor(InputDevice device) {
+		PadAxes a = padAxes.get(device.getId());
+		if (a != null) {
+			return a;
+		}
+		a = new PadAxes();
+		InputDevice.MotionRange z = device.getMotionRange(MotionEvent.AXIS_Z, InputDevice.SOURCE_JOYSTICK);
+		InputDevice.MotionRange rz = device.getMotionRange(MotionEvent.AXIS_RZ, InputDevice.SOURCE_JOYSTICK);
+		InputDevice.MotionRange rxr = device.getMotionRange(MotionEvent.AXIS_RX, InputDevice.SOURCE_JOYSTICK);
+		InputDevice.MotionRange ryr = device.getMotionRange(MotionEvent.AXIS_RY, InputDevice.SOURCE_JOYSTICK);
+		boolean zStick = z != null && rz != null && z.getMin() < -0.5f && rz.getMin() < -0.5f;
+		boolean rStick = rxr != null && ryr != null && rxr.getMin() < -0.5f && ryr.getMin() < -0.5f;
+		if (!zStick && rStick) {
+			a.rightX = MotionEvent.AXIS_RX;
+			a.rightY = MotionEvent.AXIS_RY;
+		}
+		if (device.getMotionRange(MotionEvent.AXIS_LTRIGGER, InputDevice.SOURCE_JOYSTICK) != null) {
+			a.leftTrigger = MotionEvent.AXIS_LTRIGGER;
+			a.rightTrigger = MotionEvent.AXIS_RTRIGGER;
+		} else if (device.getMotionRange(MotionEvent.AXIS_BRAKE, InputDevice.SOURCE_JOYSTICK) != null) {
+			a.leftTrigger = MotionEvent.AXIS_BRAKE;
+			a.rightTrigger = MotionEvent.AXIS_GAS;
+		} else if (zStick && rxr != null && ryr != null && rxr.getMin() >= -0.01f) {
+			a.leftTrigger = MotionEvent.AXIS_RX;
+			a.rightTrigger = MotionEvent.AXIS_RY;
+		} else if (!zStick && rStick && z != null && rz != null && z.getMin() >= -0.01f) {
+			a.leftTrigger = MotionEvent.AXIS_Z;
+			a.rightTrigger = MotionEvent.AXIS_RZ;
+		}
+		padAxes.put(device.getId(), a);
+		return a;
 	}
 
 	private void scanForGamepads() {
@@ -109,11 +170,18 @@ public class CarnageView extends SurfaceView implements SurfaceHolder.Callback,
 
 	@Override
 	public void onInputDeviceRemoved(int deviceId) {
+		padAxes.remove(deviceId);
+		if (deviceId == lastPadDevice) {
+			// let go of everything it was holding
+			padHeld = padHat = 0;
+			lx = ly = rx = ry = lt = rt = 0;
+		}
 		scanForGamepads();
 	}
 
 	@Override
 	public void onInputDeviceChanged(int deviceId) {
+		padAxes.remove(deviceId);
 		scanForGamepads();
 	}
 
@@ -142,6 +210,12 @@ public class CarnageView extends SurfaceView implements SurfaceHolder.Callback,
 			case KeyEvent.KEYCODE_BUTTON_THUMBR: return PAD_R3;
 			case KeyEvent.KEYCODE_BUTTON_SELECT: return PAD_SELECT;
 			case KeyEvent.KEYCODE_BUTTON_START: return PAD_START;
+			case KeyEvent.KEYCODE_MENU: return PAD_START;          // Start on some gamepads
+			case KeyEvent.KEYCODE_DPAD_CENTER: return PAD_A;       // and A on some
+			case KeyEvent.KEYCODE_BUTTON_1: return PAD_A;          // generic USB gamepads
+			case KeyEvent.KEYCODE_BUTTON_2: return PAD_B;
+			case KeyEvent.KEYCODE_BUTTON_3: return PAD_X;
+			case KeyEvent.KEYCODE_BUTTON_4: return PAD_Y;
 			case KeyEvent.KEYCODE_DPAD_UP: return PAD_UP;
 			case KeyEvent.KEYCODE_DPAD_DOWN: return PAD_DOWN;
 			case KeyEvent.KEYCODE_DPAD_LEFT: return PAD_LEFT;
@@ -352,14 +426,16 @@ public class CarnageView extends SurfaceView implements SurfaceHolder.Callback,
 	public boolean onGenericMotionEvent(MotionEvent event) {
 		if (fromGamepad(event.getSource()) && event.getAction() == MotionEvent.ACTION_MOVE) {
 			lastPadDevice = event.getDeviceId();
+			InputDevice device = event.getDevice();
+			PadAxes axes = device != null ? axesFor(device) : new PadAxes();
 			lx = event.getAxisValue(MotionEvent.AXIS_X);
 			ly = event.getAxisValue(MotionEvent.AXIS_Y);
-			rx = event.getAxisValue(MotionEvent.AXIS_Z);
-			ry = event.getAxisValue(MotionEvent.AXIS_RZ);
-			lt = event.getAxisValue(MotionEvent.AXIS_LTRIGGER);
-			rt = event.getAxisValue(MotionEvent.AXIS_RTRIGGER);
-			if (lt == 0f && rt == 0f) {
-				// some gamepads report the triggers as brake and gas
+			rx = event.getAxisValue(axes.rightX);
+			ry = event.getAxisValue(axes.rightY);
+			lt = axes.leftTrigger >= 0 ? event.getAxisValue(axes.leftTrigger) : 0f;
+			rt = axes.rightTrigger >= 0 ? event.getAxisValue(axes.rightTrigger) : 0f;
+			if (lt == 0f && rt == 0f && axes.leftTrigger != MotionEvent.AXIS_BRAKE) {
+				// some gamepads report the triggers as brake and gas without saying so
 				lt = event.getAxisValue(MotionEvent.AXIS_BRAKE);
 				rt = event.getAxisValue(MotionEvent.AXIS_GAS);
 			}
