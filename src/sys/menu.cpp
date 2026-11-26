@@ -325,7 +325,7 @@ void menu_pad(unsigned buttons, float lx, float ly)
 	unsigned pressed = b & ~last;
 	last = b;
 
-	if (pressed & PAD_BIT(PAD_A)) menu_key(MENU_OK);
+	if (pressed & (PAD_BIT(PAD_A) | PAD_BIT(PAD_START))) menu_key(MENU_OK);
 	if (pressed & PAD_BIT(PAD_B)) menu_key(MENU_BACK);
 	if (pressed & PAD_BIT(PAD_SELECT)) menu_key(MENU_CLOSE);
 

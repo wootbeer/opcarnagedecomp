@@ -50,15 +50,16 @@ Gamepad:
 |---|---|
 | Left stick / D-pad | Move, menus |
 | Right stick | Aim (see Controls) |
-| A, Right trigger | Fire (A is also Enter and Yes) |
-| B | Esc (and No) |
+| A, Right trigger | Fire |
+| B | Esc |
 | X | Bomb |
 | Y, Shoulders | Change weapon |
-| Start | Esc (the game's menus) |
+| Start | Esc (back to the title) |
 | Back / Select | Settings |
 | Left stick click | Pause |
 
-The buttons can be changed in Controls, Remap Gamepad.
+In the game's menus and screens A and Start confirm (Enter, and Yes) and B goes back (Esc, and No), whatever the remap says.  
+The buttons can be changed for play in Controls, Remap Gamepad.
 
 Settings
 --------

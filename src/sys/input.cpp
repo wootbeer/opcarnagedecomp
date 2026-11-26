@@ -83,8 +83,19 @@ void sys_pad_update(const sys_pad *pad, unsigned touch)
 		if (settings.swap_sticks) { mx = pad->rx; my = pad->ry; ax = pad->lx; ay = pad->ly; }
 		if (pad->lt > 0.5f) b |= PAD_BIT(PAD_L2);
 		if (pad->rt > 0.5f) b |= PAD_BIT(PAD_R2);
-		for (int i = 0; i < PAD_NREMAP; i++)
-			if (b & PAD_BIT(i)) act |= ACT_BIT(settings.map[i]);
+		if (sys_playfield_on)
+		{
+			// in the rooms: the buttons as remapped
+			for (int i = 0; i < PAD_NREMAP; i++)
+				if (b & PAD_BIT(i)) act |= ACT_BIT(settings.map[i]);
+		}
+		else
+		{
+			// the game's menus and screens, the modern way: A and Start
+			// confirm (Enter, and Y for the yes/no questions), B goes back (Esc, N)
+			if (b & (PAD_BIT(PAD_A) | PAD_BIT(PAD_START))) want[0x1C] = want[0x15] = 1;
+			if (b & PAD_BIT(PAD_B)) want[0x01] = want[0x31] = 1;
+		}
 		if (my < -dead || (b & PAD_BIT(PAD_UP))) act |= SYS_MOVE_UP;
 		if (my > dead || (b & PAD_BIT(PAD_DOWN))) act |= SYS_MOVE_DOWN;
 		if (mx < -dead || (b & PAD_BIT(PAD_LEFT))) act |= SYS_MOVE_LEFT;
