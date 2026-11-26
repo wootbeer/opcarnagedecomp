@@ -398,19 +398,6 @@ static void handle(const event &e)
 		shake(5);
 		rumble(1.0f, 400);
 		break;
-	case SYS_EV_SPAWN:
-		if (settings.fx_sparkles)
-		{
-			mist(P_EMBER, x, y, 18, 60, 0.6f, 0.9f, 1);
-			for (int i = 0; i < 6; i++)
-			{
-				particle *p = spawn(P_TWINKLE, x + frand(-8, 8), y + frand(-8, 8), frand(0.25f, 0.45f));
-				if (p) { p->r = 0.8f; p->g = 0.95f; p->b = 1; p->a = 1; }
-			}
-			ring(x, y, 2, 16, 0.25f, 0.5f);
-			light(x, y, 26, 0.3f, 0.6f, 0.85f, 1, 0.8f);
-		}
-		break;
 	case SYS_EV_ROOM:
 		ndecals = 0;
 		room_changed = 1;
@@ -490,7 +477,8 @@ static void ambient_effects(float dt)
 	if (settings.fx_sparkles)
 		for (int i = 1; i < n; i++)
 		{
-			if (sd[i][1] != 7 || frand(0, 1) > dt * 5) continue;   // pickups
+			// pickups: objects (type 7) made by initextra, which marks them 48 = 2
+			if (sd[i][1] != 7 || sd[i][48] != 2 || sd[i][18] <= 0 || frand(0, 1) > dt * 5) continue;
 			particle *p = spawn(P_TWINKLE, sd[i][9] + frand(-1, sd[i][2] + 1), sd[i][10] + frand(-1, sd[i][3] + 1), frand(0.3f, 0.5f));
 			if (p) { p->r = 1; p->g = 0.95f; p->b = 0.6f; p->a = 0.9f; }
 		}
