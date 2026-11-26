@@ -28,7 +28,9 @@ void sys_event(int type, int x, int y, int value)
 
 // ---- particles ----
 
-enum { P_GLOW, P_SPARK, P_SMOKE, P_RING, P_BLOOD, P_LIGHT };   // P_LIGHT: for Lighting only, not drawn
+enum { P_GLOW, P_SPARK, P_SMOKE, P_RING, P_BLOOD, P_LIGHT, P_GIB, P_DEBRIS };
+// P_LIGHT: for Lighting only, not drawn. P_GIB and P_DEBRIS leave blood or
+// dirt where they land.
 
 struct particle
 {
@@ -54,6 +56,11 @@ static void add_decal(int kind, float x, float y, float size)
 	if (!settings.fx_decals || ndecals >= 64) return;
 	decals[ndecals++] = { kind, x, y, size };
 }
+
+// Hit flash: the sprites just hit
+struct flash { float x, y, w, h, age; };
+static flash flashes[16];
+static int nflashes;
 
 static float shake_amount, shake_x, shake_y;
 static float damage_flash;
@@ -121,6 +128,38 @@ static void light(float x, float y, float radius, float life, float r, float g, 
 	p->r = r; p->g = g; p->b = b; p->a = a;
 }
 
+// Blood thrown out, dir: the way the shot was going (0, 0: all ways)
+static void spurt(float x, float y, float dx, float dy, int n, float speed)
+{
+	for (int i = 0; i < n; i++)
+	{
+		particle *p = spawn(P_BLOOD, x, y, frand(0.25f, 0.5f));
+		if (!p) return;
+		float angle = frand(0, 6.2832f), v = frand(speed * 0.3f, speed);
+		p->vx = cosf(angle) * v * 0.5f + dx * v;
+		p->vy = sinf(angle) * v * 0.5f + dy * v;
+		p->size = frand(0.6f, 1.3f);
+		p->r = frand(0.45f, 0.7f); p->g = 0; p->b = 0; p->a = 0.95f;
+	}
+}
+
+// Chunks: flesh (gibs) or metal (debris), flying out and landing
+static void chunks(int kind, float x, float y, int n, float speed)
+{
+	for (int i = 0; i < n; i++)
+	{
+		particle *p = spawn(kind, x + frand(-3, 3), y + frand(-3, 3), frand(0.35f, 0.7f));
+		if (!p) return;
+		float angle = frand(0, 6.2832f), v = frand(speed * 0.4f, speed);
+		p->vx = cosf(angle) * v;
+		p->vy = sinf(angle) * v;
+		p->size = frand(0.9f, 1.8f);
+		if (kind == P_GIB) { p->r = frand(0.4f, 0.6f); p->g = frand(0.02f, 0.12f); p->b = frand(0.02f, 0.1f); }
+		else { float c = frand(0.3f, 0.6f); p->r = c; p->g = c; p->b = c * 1.1f; }
+		p->a = 1;
+	}
+}
+
 static void smoke(float x, float y, int n, float size)
 {
 	for (int i = 0; i < n; i++)
@@ -174,14 +213,64 @@ static void handle(const event &e)
 		}
 		break;
 	case SYS_EV_HIT:
-		if (settings.fx_sparks)
+	{
+		int flesh = (e.value & 255) == 25;   // enemies that blow up into blood
+		// away from the player, the way the shot was going
+		float dx = x - (sd[0][9] + sd[0][2] / 2.0f), dy = y - (sd[0][10] + sd[0][3] / 2.0f), d = sqrtf(dx * dx + dy * dy);
+		if (d > 0.5f) { dx /= d; dy /= d; } else dx = dy = 0;
+		if (settings.fx_sparks && !flesh)
 		{
 			glow(x, y, 3, 0.05f, 1, 0.9f, 0.6f, 0.8f);
 			sparks(x, y, 5, 90, 0.25f);
 		}
+		if (settings.fx_gore)
+		{
+			if (flesh)
+			{
+				spurt(x, y, dx, dy, 9, 70);
+				add_decal(D_BLOOD, x + dx * 5, y + dy * 5, 0.4f);
+			}
+			else
+			{
+				sparks(x, y, 8, 150, 0.3f);
+				chunks(P_DEBRIS, x, y, 2, 50);
+				glow(x, y, 4, 0.05f, 1, 0.95f, 0.75f, 0.7f);
+			}
+		}
 		light(x, y, 10, 0.06f, 1, 0.85f, 0.55f, 0.6f);
-		if (rand() % 3 == 0) add_decal(D_DIRT, x, y, 4);
+		if (!flesh && rand() % 3 == 0) add_decal(D_DIRT, x, y, 4);
 		break;
+	}
+	case SYS_EV_HITBOX:
+		if (settings.fx_hitflash && nflashes < 16)
+			flashes[nflashes++] = { x, y, (float)(e.value >> 8), (float)(e.value & 255), 0 };
+		break;
+	case SYS_EV_KILL:
+	{
+		int flesh = (e.value & 255) == 25, boss = (e.value & 255) == 99;
+		float w = (float)(e.value >> 8 & 255), big = boss ? 3 : w > 30 ? 1.6f : 1;
+		if (settings.fx_gore)
+		{
+			if (flesh)
+			{
+				spurt(x, y, 0, 0, (int)(28 * big), 110);
+				chunks(P_GIB, x, y, (int)(7 * big), 80);
+				add_decal(D_BLOOD, x, y, 1.6f * big);
+				for (int i = 0; i < 3; i++) add_decal(D_BLOOD, x + frand(-12, 12), y + frand(-12, 12), 0.7f);
+			}
+			else
+			{
+				sparks(x, y, (int)(22 * big), 170, 0.5f);
+				chunks(P_DEBRIS, x, y, (int)(9 * big), 90);
+				glow(x, y, 10 * big, 0.12f, 1, 0.85f, 0.5f, 0.8f);
+				smoke(x, y, (int)(4 * big), 14 * big);
+			}
+			shake(flesh ? 1.5f : 1.2f * big);
+			rumble(0.35f * big, 120);
+		}
+		light(x, y, 30 * big, 0.3f, 1, flesh ? 0.5f : 0.7f, 0.35f, flesh ? 0.4f : 0.9f);
+		break;
+	}
 	case SYS_EV_EXPLODE:
 	{
 		float s = (float)e.value;
@@ -261,18 +350,31 @@ void effects_update(float dt)
 	{
 		particle *p = &parts[i];
 		p->age += dt;
-		if (p->age >= p->life) continue;
+		if (p->age >= p->life)
+		{
+			// gibs and debris leave a mark where they land
+			if (p->kind == P_GIB) add_decal(D_BLOOD, p->x, p->y, 0.35f);
+			else if (p->kind == P_DEBRIS) add_decal(D_DIRT, p->x, p->y, 2);
+			continue;
+		}
 		p->x += p->vx * dt;
 		p->y += p->vy * dt;
-		if (p->kind == P_SPARK || p->kind == P_BLOOD)
+		if (p->kind == P_SPARK || p->kind == P_BLOOD || p->kind == P_GIB || p->kind == P_DEBRIS)
 		{
-			float drag = expf(-dt * 6);
+			float drag = expf(-dt * (p->kind == P_GIB || p->kind == P_DEBRIS ? 5 : 6));
 			p->vx *= drag;
 			p->vy *= drag;
 		}
 		parts[n++] = *p;
 	}
 	nparts = n;
+	n = 0;
+	for (int i = 0; i < nflashes; i++)
+	{
+		flashes[i].age += dt;
+		if (flashes[i].age < 0.08f) flashes[n++] = flashes[i];
+	}
+	nflashes = n;
 
 	shake_amount *= expf(-dt * 8);
 	if (shake_amount < 0.05f) shake_amount = 0;
@@ -326,6 +428,10 @@ void effects_draw(int x, int y, int vw, int vh, int w, int h)
 				break;
 			case P_BLOOD:
 				if (pass == 0) draw2d_dot(px, py, r, 0, p->r, p->g, p->b, p->a * fade);
+				break;
+			case P_GIB:
+			case P_DEBRIS:   // solid until they land
+				if (pass == 0) draw2d_dot(px, py, r, 0, p->r, p->g, p->b, p->a);
 				break;
 			case P_GLOW:
 				if (pass == 1)
@@ -454,4 +560,16 @@ void effects_draw_lights(void)
 	// Dark: a little light around the player so the way ahead shows
 	if (settings.fx_lighting == LIGHT_DARK && sd[0][2] > 0)
 		draw2d_dot(sd[0][9] + sd[0][2] / 2.0f, sd[0][10] + sd[0][3] / 2.0f, 45, 1, 1, 0.95f, 0.85f, 0.18f);
+}
+
+// The hit flash, into the alpha of the light layer: how white the sprites
+// there turn
+void effects_draw_flashes(void)
+{
+	for (int i = 0; i < nflashes; i++)
+	{
+		const flash *f = &flashes[i];
+		float a = 1 - f->age / 0.08f;
+		draw2d_box(f->x + f->w / 2, f->y + f->h / 2, f->w / 2, f->h / 2, 0, 1, 1, 1, a);
+	}
 }

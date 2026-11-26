@@ -141,7 +141,8 @@ void pshotcollision(void)
 				if (hitflag == 1)
 				{
 					sys_event(SYS_EV_HIT, pshot[count2][9] + ((pshot[count2][4] + pshot[count2][6]) >> 1),
-						pshot[count2][10] + ((pshot[count2][5] + pshot[count2][7]) >> 1), pshot[count2][1]);  // PORT: effects
+						pshot[count2][10] + ((pshot[count2][5] + pshot[count2][7]) >> 1), sd[count][45]);  // PORT: effects (value: how it blows up, 25 = blood)
+					sys_event(SYS_EV_HITBOX, sd[count][9], sd[count][10], (sd[count][2] << 8) | (sd[count][3] & 255));  // PORT: effects, hit flash
 					count = nofs;
 				}
 			}
@@ -279,6 +280,8 @@ void blowup(char count, char type)
 	i16 extra;
 	char count2, extra2;
 
+	sys_event(SYS_EV_KILL, sd[count][9] + (sd[count][2] >> 1), sd[count][10] + (sd[count][3] >> 1),
+		sd[count][45] | (sd[count][2] << 8));  // PORT: effects (how it blows up, and its width)
 	if (sd[count][38] != 0) sd[sd[count][38]][8] = 1;
 
 	if (sd[count][42] != 0)

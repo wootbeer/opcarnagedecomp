@@ -79,6 +79,8 @@ F10, Start on a gamepad, or MENU on the touch controls opens the settings. The g
 - Effects: muzzle flash, sparks, explosions (smoke, shockwave rings and glow), screen shake, damage flash and rumble. All off by Default
   - Scorch and blood: explosions, blood and hits leave scorch marks, blood and dirt on the floor, under the sprites. They stay until you leave the room
   - Shadows: sprites cast a shadow on the floor and walls
+  - Hit flash: enemies flash white when your shots hit them
+  - Gore and debris: flesh enemies bleed when hit and burst into blood and gibs when they die; machines throw sparks and metal bits. Gibs and bits leave blood and dirt where they land
   - Lighting: Off, On or Dark. Shots, muzzle flashes and explosions light up the room. Dark makes the rooms darker so the light stands out, with a little light around the player
 - Picture:
   - Screen filter: Off, LCD, CRT, CRT curved, Scanlines or Smooth (xBR)

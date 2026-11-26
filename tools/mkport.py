@@ -164,7 +164,9 @@ clearhud:
         s = patch(s, '\t\t\t\t\t\thealth -= sd[count][43];\n',
                   '\t\t\t\t\t\thealth -= sd[count][43];\n\t\t\t\t\t\tsys_event(SYS_EV_HURT, sd[0][9] + (sd[0][2] >> 1), sd[0][10] + (sd[0][3] >> 1), sd[count][43]);  // PORT: effects\n', name)
         s = patch(s, '\t\t\t\tif (hitflag == 1)\n\t\t\t\t{\n',
-                  '\t\t\t\tif (hitflag == 1)\n\t\t\t\t{\n\t\t\t\t\tsys_event(SYS_EV_HIT, pshot[count2][9] + ((pshot[count2][4] + pshot[count2][6]) >> 1),\n\t\t\t\t\t\tpshot[count2][10] + ((pshot[count2][5] + pshot[count2][7]) >> 1), pshot[count2][1]);  // PORT: effects\n', name)
+                  '\t\t\t\tif (hitflag == 1)\n\t\t\t\t{\n\t\t\t\t\tsys_event(SYS_EV_HIT, pshot[count2][9] + ((pshot[count2][4] + pshot[count2][6]) >> 1),\n\t\t\t\t\t\tpshot[count2][10] + ((pshot[count2][5] + pshot[count2][7]) >> 1), sd[count][45]);  // PORT: effects (value: how it blows up, 25 = blood)\n\t\t\t\t\tsys_event(SYS_EV_HITBOX, sd[count][9], sd[count][10], (sd[count][2] << 8) | (sd[count][3] & 255));  // PORT: effects, hit flash\n', name)
+        s = patch(s, 'void blowup(char count, char type)\n{\n\tint extra;\n\tchar count2, extra2;\n\n',
+                  'void blowup(char count, char type)\n{\n\tint extra;\n\tchar count2, extra2;\n\n\tsys_event(SYS_EV_KILL, sd[count][9] + (sd[count][2] >> 1), sd[count][10] + (sd[count][3] >> 1),\n\t\tsd[count][45] | (sd[count][2] << 8));  // PORT: effects (how it blows up, and its width)\n', name)
     if name == 'MONSTER.CPP':
         s = patch(s, 'void initplayershot(int x, int y)\n{\n\tchar count, count2;\n\tint dx, dy;\n',
                   'void initplayershot(int x, int y)\n{\n\tchar count, count2;\n\tint dx, dy;\n\tsys_event(SYS_EV_FIRE, x + playershotoffset[supermario][shootrotation][0],\n\t\ty + playershotoffset[supermario][shootrotation][1], shootrotation);  // PORT: effects, at the gun\n', name)

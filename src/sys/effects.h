@@ -27,5 +27,8 @@ int effects_room_changed(void);
 void effects_draw_decals(void);
 // this frame's lights, added up on black
 void effects_draw_lights(void);
+// the hit flash: white boxes over the sprites just hit (render.cpp keeps them
+// in the light layer's alpha)
+void effects_draw_flashes(void);
 
 #endif

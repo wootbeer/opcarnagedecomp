@@ -27,7 +27,7 @@ void settings_defaults(void)
 	for (int i = 0; i < PAD_NREMAP; i++) settings.map[i] = default_map[i];
 	settings.fx_muzzle = settings.fx_sparks = settings.fx_explosions = 0;
 	settings.fx_shake = settings.fx_damage = settings.rumble = 0;
-	settings.fx_decals = settings.fx_shadows = 0;
+	settings.fx_decals = settings.fx_shadows = settings.fx_hitflash = settings.fx_gore = 0;
 	settings.fx_lighting = LIGHT_OFF;
 	settings.skip_waits = 1;
 	settings.screen_filter = FILTER_OFF;
@@ -49,7 +49,8 @@ static struct { const char *name; int *value; } flags[] = {
 	{ "skip", &settings.skip_waits }, { "reduce_flash", &settings.reduce_flash },
 	{ "reduce_motion", &settings.reduce_motion }, { "more_voices", &settings.more_voices },
 	{ "stereo", &settings.stereo }, { "bass", &settings.bass },
-	{ "fx_decals", &settings.fx_decals }, { "fx_shadows", &settings.fx_shadows } };
+	{ "fx_decals", &settings.fx_decals }, { "fx_shadows", &settings.fx_shadows },
+	{ "fx_hitflash", &settings.fx_hitflash }, { "fx_gore", &settings.fx_gore } };
 #define NFLAGS (int)(sizeof flags / sizeof flags[0])
 
 static void path(char *out, size_t size)

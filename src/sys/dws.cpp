@@ -148,7 +148,8 @@ static void dip_music(float to)
 // From the game's effects events (sys_event), on the game thread
 void sound_event(int type, int x, int value)
 {
-	if (type != SYS_EV_FIRE && type != SYS_EV_HURT && type != SYS_EV_DEATH) sys_sound_at(x);
+	if (type != SYS_EV_FIRE && type != SYS_EV_HURT && type != SYS_EV_DEATH && type != SYS_EV_HITBOX && type != SYS_EV_ROOM)
+		sys_sound_at(x);
 	if (!settings.impacts || !device) return;
 	// Brutal: louder and longer
 	float a = settings.impacts == IMPACTS_BRUTAL ? 1.45f : 1, t = settings.impacts == IMPACTS_BRUTAL ? 1.3f : 1;
@@ -181,8 +182,15 @@ void sound_event(int type, int x, int value)
 		if (now - last_hit > 35000)   // a stream of hits: one thud each 35 ms
 		{
 			last_hit = now;
-			start_boom(x, 150, 60, 0.1f * t, 0.28f * a, 0.08f * a, 0.22f);
+			if ((value & 255) == 25)   // flesh: a duller, deeper thud
+				start_boom(x, 120, 50, 0.12f * t, 0.34f * a, 0.12f * a, 0.08f);
+			else                       // metal: a sharper clank
+				start_boom(x, 170, 70, 0.08f * t, 0.24f * a, 0.05f * a, 0.32f);
 		}
+		break;
+	case SYS_EV_KILL:
+		if ((value & 255) == 25) start_boom(x, 95, 38, 0.4f * t, 0.6f * a, 0.4f * a, 0.1f);
+		else start_boom(x, 75, 30, 0.5f * t, 0.6f * a, 0.45f * a, 0.3f);
 		break;
 	case SYS_EV_FIRE:
 		if (now - last_fire > 45000)   // a kick under every shot

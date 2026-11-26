@@ -48,6 +48,8 @@ struct sys_settings_t
 	int fx_decals;       // scorch, blood and dirt left on the floor, under the sprites
 	int fx_shadows;      // sprites cast shadows
 	int fx_lighting;     // LIGHT_*: shots and explosions light up the room
+	int fx_hitflash;     // enemies flash white when hit
+	int fx_gore;         // blood and gibs from flesh enemies, sparks and debris from machines
 	int skip_waits;      // any key skips logos and screen waits
 	// Picture
 	int screen_filter;   // FILTER_*

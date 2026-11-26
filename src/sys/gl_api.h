@@ -62,6 +62,7 @@ typedef void (APIENTRY *gl_texSubImage2D_fn)(GLenum, GLint, GLint, GLint, GLsize
 typedef void (APIENTRY *gl_drawArrays_fn)(GLenum, GLint, GLsizei);
 typedef void (APIENTRY *gl_enable_fn)(GLenum);
 typedef void (APIENTRY *gl_blendFunc_fn)(GLenum, GLenum);
+typedef void (APIENTRY *gl_colorMask_fn)(GLboolean, GLboolean, GLboolean, GLboolean);
 typedef void (APIENTRY *gl_pixelStorei_fn)(GLenum, GLint);
 typedef void (APIENTRY *gl_readPixels_fn)(GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, void *);
 typedef GLenum (APIENTRY *gl_getError_fn)(void);
@@ -80,6 +81,7 @@ typedef GLenum (APIENTRY *gl_getError_fn)(void);
 	X(gl_enable_fn, glEnable) \
 	X(gl_enable_fn, glDisable) \
 	X(gl_blendFunc_fn, glBlendFunc) \
+	X(gl_colorMask_fn, glColorMask) \
 	X(gl_pixelStorei_fn, glPixelStorei) \
 	X(gl_readPixels_fn, glReadPixels) \
 	X(gl_getError_fn, glGetError)
@@ -132,6 +134,7 @@ GL_FUNCTIONS11(GL_DECLARE)
 #define glEnable p_glEnable
 #define glDisable p_glDisable
 #define glBlendFunc p_glBlendFunc
+#define glColorMask p_glColorMask
 #define glPixelStorei p_glPixelStorei
 #define glReadPixels p_glReadPixels
 #define glGetError p_glGetError

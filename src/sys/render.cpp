@@ -303,16 +303,17 @@ static const char *compose_src =
 	"		vec2 l = vec2(v_uv.x, 1.0 - gy);\n"
 	"		if (UseDecals > 0.0) {\n"
 	"			vec4 d = texture2D(Decals, l);\n"
+	"			d *= min(1.0, 0.7 / max(d.a, 1e-3));\n"   // many on one spot: dark, never a black hole
 	"			c.rgb = c.rgb * (1.0 - d.a * bg) + d.rgb * bg;\n"
 	"		}\n"
 	"		if (UseShadows > 0.0) {\n"   // light from the top left
 	"			vec4 s = texture2D(Game, g - vec2(2.0 / 320.0, 3.0 / 200.0));\n"
 	"			c.rgb *= 1.0 - 0.42 * s.a * bg * (1.0 - glowing(s.rgb));\n"
 	"		}\n"
-	"		if (UseLights > 0.0) {\n"
-	"			vec3 L = texture2D(Lights, l).rgb;\n"
-	"			c.rgb = c.rgb * (Ambient + L * 1.6) + L * 0.05;\n"
-	"		}\n"
+	"		vec4 L = texture2D(Lights, l);\n"
+	"		if (UseLights > 0.0) c.rgb = c.rgb * (Ambient + L.rgb * 1.6) + L.rgb * 0.05;\n"
+	"		c.rgb = mix(c.rgb, vec3(1.0), min(L.a, 1.0) * c.a);\n"   // hit flash, on the sprites only
+
 	"	}\n"
 	"	gl_FragColor = vec4(min(c.rgb, vec3(1.0)), 1.0);\n"
 	"}\n";
@@ -522,7 +523,7 @@ void render_rect(int w, int h, int *x, int *y, int *vw, int *vh)
 static int layers_on(void)
 {
 	return compose_program && sys_videomode == 0x13 && sys_playfield_on
-		&& (settings.fx_decals || settings.fx_shadows || settings.fx_lighting);
+		&& (settings.fx_decals || settings.fx_shadows || settings.fx_lighting || settings.fx_hitflash);
 }
 
 // The room's picture with the layers, into composed[wide]; the frame is in
@@ -546,15 +547,25 @@ static GLuint compose(int wide)
 	// this frame's lights
 	glBindFramebuffer(GL_FRAMEBUFFER, layer_lights.fbo);
 	glViewport(0, 0, 320, 200);
-	glClearColor(0, 0, 0, 1);
+	glClearColor(0, 0, 0, 0);
 	glClear(GL_COLOR_BUFFER_BIT);
 	if (settings.fx_lighting)
 	{
+		glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_FALSE);   // light in the colour
 		draw2d_begin(320, 200);
 		draw2d_additive(1);
 		effects_draw_lights();
 		draw2d_end();
 	}
+	if (settings.fx_hitflash)
+	{
+		glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_TRUE);   // the hit flash in the alpha
+		draw2d_begin(320, 200);
+		draw2d_additive(1);
+		effects_draw_flashes();
+		draw2d_end();
+	}
+	glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
 
 	const target &to = composed[wide ? 1 : 0];
 	glBindFramebuffer(GL_FRAMEBUFFER, to.fbo);
