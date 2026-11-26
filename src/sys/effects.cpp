@@ -63,6 +63,7 @@ static flash flashes[16];
 static int nflashes;
 
 static float shake_amount, shake_x, shake_y;
+static float quake;   // seconds of the mega bomb's long shake left
 static float damage_flash;
 static float rumble_strength;
 static int rumble_ms;
@@ -326,8 +327,28 @@ static void handle(const event &e)
 		}
 		light(x, y, 120, 0.6f, 1, 0.75f, 0.45f, 1.0f);
 		add_decal(D_SCORCH, x, y, 28);
-		shake(4);
-		rumble(0.8f, 300);
+		shake(3.6f);
+		rumble(0.72f, 300);
+		break;
+	case SYS_EV_NUKE:
+		// the mega bomb: the game whites out the screen; this is the blast
+		// behind it, from the player across the whole room
+		if (settings.fx_explosions)
+		{
+			ring(x, y, 10, 420, 0.9f, 0.9f);
+			ring(x, y, 5, 300, 1.3f, 0.6f);
+			ring(x, y, 0, 200, 1.8f, 0.4f);
+			glow(x, y, 120, 0.7f, 1, 0.9f, 0.7f, 0.9f);
+			glow(x, y, 60, 1.2f, 1, 0.55f, 0.2f, 0.8f);
+			smoke(x, y, 24, 50);
+			for (int i = 0; i < 14; i++) smoke(frand(20, 300), frand(20, 175), 2, frand(15, 30));
+			if (settings.fx_sparks) sparks(x, y, 60, 220, 1.0f);
+		}
+		light(x, y, 420, 1.1f, 1, 0.85f, 0.6f, 1.0f);
+		add_decal(D_SCORCH, x, y, 45);
+		shake(6);
+		if (settings.fx_shake && !settings.reduce_motion) quake = 1.4f;
+		rumble(1.0f, 1000);
 		break;
 	}
 }
@@ -377,6 +398,13 @@ void effects_update(float dt)
 	nflashes = n;
 
 	shake_amount *= expf(-dt * 8);
+	if (quake > 0)
+	{
+		// a long rumbling shake that dies away
+		quake -= dt;
+		float q = quake > 0 ? 5.0f * quake / 1.4f : 0;
+		if (shake_amount < q) shake_amount = q;
+	}
 	if (shake_amount < 0.05f) shake_amount = 0;
 	if (dt > 0)
 	{

@@ -11,6 +11,7 @@ Unreleased
 - Widescreen: the rooms fill a 16:9 or wider screen, with the status line on top
 - Effects: Scorch and blood, Shadows, Lighting (On or Dark), Hit flash, Gore and debris
 - Heavy impacts: a wet thud on flesh, a clank on metal, and a boom when an enemy dies
+- The mega bomb gets a blast of its own: shockwaves across the room, smoke, sparks, light, a long rumbling shake and a deep boom. The scatter bomb shakes and booms a little less
 - Sound settings: Music, Sound effects and Voices levels, More channels, Stereo, Reverb, Bass boost, Heavy impacts (On or Brutal). Volume moved to the Sound page
 
 0.2.0

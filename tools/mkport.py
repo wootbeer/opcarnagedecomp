@@ -144,6 +144,10 @@ clearhud:
                   '\tloadfile("graphics\\\\line.res", linegraphic, 448);\n\tsys_text_input(1);  // PORT: the shell can show a keyboard\n', name)
         s = patch(s, '\t} while (letter != 13 && letter != 27);\n\tkeybstatus[28] = keybstatus[1] = 0;\n',
                   '\t} while (letter != 13 && letter != 27);\n\tsys_text_input(0);  // PORT\n\tkeybstatus[28] = keybstatus[1] = 0;\n', name)
+    # the mega bomb pickup (it clears the room with a white flash)
+    if name == 'MONSTER.CPP':
+        s = patch(s, '\tif (sd[num][18] == 23)\n\t\tif (effect == 0)\n\t\t{\n\t\t\teffect = 2;\n\t\t\tfxcounter = 0;\n',
+                  '\tif (sd[num][18] == 23)\n\t\tif (effect == 0)\n\t\t{\n\t\t\teffect = 2;\n\t\t\tfxcounter = 0;\n\t\t\tsys_event(SYS_EV_NUKE, sd[0][9] + (sd[0][2] >> 1), sd[0][10] + (sd[0][3] >> 1), 0);  // PORT: effects\n', name)
     # Layers: scorch and blood belong to one room
     if name == 'XTERM1.CPP':
         s = patch(s, 'int roomsetup(int room, int fadeoutflag, int newy, int doorx, int doory, int doorr)\n{\n',

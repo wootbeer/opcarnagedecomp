@@ -108,6 +108,7 @@ struct boom
 #define NBOOMS 12
 static boom booms[NBOOMS];
 static float duck = 1, duck_target = 1;
+static int duck_hold;   // samples before the music starts coming back
 static unsigned noise_seed = 12345;
 static uint64_t last_hit, last_fire;
 
@@ -148,7 +149,7 @@ static void dip_music(float to)
 // From the game's effects events (sys_event), on the game thread
 void sound_event(int type, int x, int value)
 {
-	if (type != SYS_EV_FIRE && type != SYS_EV_HURT && type != SYS_EV_DEATH && type != SYS_EV_HITBOX && type != SYS_EV_ROOM)
+	if (type != SYS_EV_FIRE && type != SYS_EV_HURT && type != SYS_EV_DEATH && type != SYS_EV_HITBOX && type != SYS_EV_ROOM && type != SYS_EV_NUKE)
 		sys_sound_at(x);
 	if (!settings.impacts || !device) return;
 	// Brutal: louder and longer
@@ -165,8 +166,15 @@ void sound_event(int type, int x, int value)
 		break;
 	}
 	case SYS_EV_BOMB:
-		start_boom(x, 65, 22, 1.3f * t, 1.0f * a, 0.8f * a, 0.15f);
+		start_boom(x, 65, 22, 1.2f * t, 0.88f * a, 0.7f * a, 0.13f);
 		dip_music(0.3f);
+		break;
+	case SYS_EV_NUKE:
+		// deep and long, from everywhere: a sub drop and a rolling rumble
+		start_boom(-1, 52, 18, 2.4f * t, 1.0f * a, 0.9f * a, 0.25f);
+		start_boom(-1, 36, 20, 3.2f * t, 0.6f * a, 0.7f * a, 0);
+		dip_music(0.12f);
+		duck_hold = RATE * 3 / 2;
 		break;
 	case SYS_EV_DEATH:
 		start_boom(x, 70, 25, 1.0f * t, 0.9f * a, 0.6f * a, 0.1f);
@@ -416,7 +424,8 @@ static void mix_enhanced(short *out, int n, int volume)
 			br += s * b->right * level[KIND_FX];
 		}
 		duck += (duck_target - duck) * (duck_target < duck ? 0.01f : 0.0004f);   // quick down, slow back
-		duck_target += (1 - duck_target) * 0.0006f;
+		if (duck_hold > 0) duck_hold--;
+		else duck_target += (1 - duck_target) * 0.0006f;
 
 		music *= duck;
 		float left = l + bl + music, right = r + br + music;

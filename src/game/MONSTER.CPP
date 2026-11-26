@@ -2942,6 +2942,7 @@ void extrapickup(char num)
 		{
 			effect = 2;
 			fxcounter = 0;
+			sys_event(SYS_EV_NUKE, sd[0][9] + (sd[0][2] >> 1), sd[0][10] + (sd[0][3] >> 1), 0);  // PORT: effects
 			for (count2 = 2; count2 < nofs; count2++)
 				if (sd[count2][49] == 1 || sd[count2][1] == 2 || sd[count2][1] == 5)
 				{
