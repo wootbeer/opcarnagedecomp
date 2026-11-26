@@ -5,6 +5,7 @@
 // sprites, in its palette, with drop shadows like the game's.
 
 #include "draw2d.h"
+#include "effects.h"
 #include "hud.h"
 #include "sys.h"
 #include "settings.h"
@@ -91,5 +92,11 @@ void hud_draw_minimal(int x, int y, int vw, int vh, int w, int h)
 
 	// the score, without the leading zeros
 	number((unsigned long)morescore * 10000 + score, 0, x + vw - m, top, 1);
+
+	// Electric crackle along the bar: the status line's, moved here (its x 100
+	// and row 192 are the heart's top left)
+	draw2d_additive(1);
+	effects_draw_crackle(left - 100 * hs, top - 192 * hs, hs, hs, 0, 1);
+	draw2d_additive(0);
 	draw2d_end();
 }
