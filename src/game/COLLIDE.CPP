@@ -30,7 +30,7 @@ void playercollision(void)
 				{
 					if (sd[count][48] == 1)
 					{
-						health -= sd[count][43];
+						if (!sys_cheat(CHEAT_GOD)) health -= sd[count][43];  // PORT: cheats
 						sys_event(SYS_EV_HURT, sd[0][9] + (sd[0][2] >> 1), sd[0][10] + (sd[0][3] >> 1), sd[count][43]);  // PORT: effects
 						blitz_red = 63;
 						blitz_blue = blitz_green = 0;

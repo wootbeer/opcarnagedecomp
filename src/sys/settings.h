@@ -72,6 +72,7 @@ struct sys_settings_t
 	int fx_intensity;    // INTENSITY_*: Carnage: more of everything, recoil, hit stop on big kills
 	int skip_waits;      // any key skips logos and screen waits
 	int level_select;    // Up and Down pick a level on the password screen
+	int cheat[7];        // CHEAT_* in compat.h, all off by Default
 	// Picture
 	int screen_filter;   // FILTER_*
 	int bloom;           // BLOOM_*

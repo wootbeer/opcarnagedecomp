@@ -189,7 +189,7 @@ void playercontrol(void)
 				if (player_firing_reload == 0)
 				{
 					player_firing_reload = reload[playerfiringconfig];
-					if (powerup == 2)
+					if (sys_power(2) /* PORT: cheats */)
 					{
 						if (playerfiringconfig != 2)
 							player_firing_reload = 2;
@@ -242,7 +242,7 @@ void playercontrol(void)
 				{
 					char count2;
 
-					bombs--;
+					if (!sys_cheat(CHEAT_BOMBS)) bombs--;  // PORT: cheats
 					sys_event(SYS_EV_BOMB, sd[0][9] + 5, sd[0][10] + 5, 0);  // PORT: effects
 					soundplay_at(sd[0][9] + (sd[0][2] >> 1), 3, 0, sound_explo1offset, 500, 1);  // PORT: stereo
 					for (count2 = 1; count2 < 18; count2++)
@@ -390,7 +390,8 @@ void playerdeath(void)
 // lines 545-554
 void subtractammo(void)
 {
-	if (playerfiringconfig == 2 && powerup == 2) ammo[2]--;
+	if (sys_cheat(CHEAT_AMMO)) return;  // PORT: cheats
+	if (playerfiringconfig == 2 && sys_power(2) /* PORT: cheats */) ammo[2]--;
 	else ammo[playerfiringconfig] -= ammousage[playerfiringconfig];
 	if (ammo[playerfiringconfig] < 1)
 	{
@@ -417,19 +418,19 @@ void initplayershot(i16 x, i16 y)
 
 		dx = adddeltx[count2] * 4;
 		dy = adddelty[count2] * 4;
-		if (powerup == 1 || count == 1)
+		if (sys_power(1) /* PORT: cheats */ || count == 1)
 		{
 			if (playerfiringconfig < 2)
 				initpshot(x, y, dx, dy);
 			else if (playerfiringconfig == 2)
 			{
-				if (powerup == 2) initbeamshot(x, y);
+				if (sys_power(2) /* PORT: cheats */) initbeamshot(x, y);
 				else
 					initplasmashot(x, y, dx, dy);
 			}
 			else if (playerfiringconfig == 3)
 			{
-				if (powerup == 2) initsuperflamethrower(x, y, dx, dy);
+				if (sys_power(2) /* PORT: cheats */) initsuperflamethrower(x, y, dx, dy);
 				else
 					initflamethrower(x, y, dx, dy);
 			}

@@ -1313,8 +1313,8 @@ char maingame(void)
 				setplayershot(count, pshot[count][9], pshot[count][10]);
 			}
 
-			if (powerup == 3) satelitecontrol();
-			if (powerup == 4) killercontrol();
+			if (sys_power(3) /* PORT: cheats */) satelitecontrol();
+			if (sys_power(4) /* PORT: cheats */) killercontrol();
 
 			wallcollision();
 
@@ -1351,8 +1351,8 @@ char maingame(void)
 				erasesprite(0, 0, 26, 24, 200, 0);
 				erasesprite(250, 192, 70, 8, 200, 0);
 				erasesprite(245, 0, 75, 8, 200, 0);
-				if (powerup == 3) erasesatelite();
-				if (powerup == 4) erasekiller();
+				if (sys_power(3) /* PORT: cheats */) erasesatelite();
+				if (sys_power(4) /* PORT: cheats */) erasekiller();
 			}
 
 			for (count = 1; count < nofs; count++)
@@ -1376,6 +1376,7 @@ char maingame(void)
 			if (powerupcounter > 0)
 				if (--powerupcounter == 0) powerup = 0;
 			if (nextpowerup != 0) powerup = nextpowerup;
+			sys_cheats_frame();  // PORT: cheats
 
 			if (extrapickupsound != 0)
 				if (extrapickupsound++ > 4) extrapickupsound = 0;

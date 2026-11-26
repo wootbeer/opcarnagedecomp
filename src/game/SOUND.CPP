@@ -316,7 +316,7 @@ void musicupdate(void)
 					if (playerfiringconfig == 1)
 					{
 						if (firing_sound != 0)
-							if (powerup == 2)
+							if (sys_power(2) /* PORT: cheats */)
 								dplay2.snd = soundbufferb + sound_rapidoffset;
 							else
 								dplay2.snd = soundbuffer + sound_gun1offset;
@@ -330,7 +330,7 @@ void musicupdate(void)
 					else if (playerfiringconfig == 2)
 					{
 						if (firing_sound != 0)
-							if (powerup == 2)
+							if (sys_power(2) /* PORT: cheats */)
 								dplay2.snd = soundbufferb + sound_lightoffset;
 							else
 								dplay2.snd = soundbuffer + sound_plasma1offset;
@@ -344,7 +344,7 @@ void musicupdate(void)
 					else if (playerfiringconfig == 3)
 					{
 						if (firing_sound != 0)
-							if (powerup == 2)
+							if (sys_power(2) /* PORT: cheats */)
 								dplay2.snd = soundbufferb + sound_flamerxoffset;
 							else
 								dplay2.snd = soundbuffer + sound_flame2offset;

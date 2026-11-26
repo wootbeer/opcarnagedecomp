@@ -119,6 +119,11 @@ void sys_playfield(int on);
 void sys_text_input(int on);
 // Level select: on the password screen Up and Down fill in each level's password
 void sys_level_select(char *letters, i16 *xpos);
+// Cheats (the settings menu's Cheats page)
+enum { CHEAT_GOD, CHEAT_AMMO, CHEAT_BOMBS, CHEAT_POWER, CHEAT_TRIPLE, CHEAT_SHIELD, CHEAT_KILLER, CHEAT_COUNT };
+int sys_cheat(int which);
+int sys_power(int n);        // power-up n (1 triple, 2 power weapon, 3 shield, 4 killer) is on
+void sys_cheats_frame(void); // once a frame in the rooms: keep health, bombs and ammo up
 static inline int sys_clamp(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
 #endif

@@ -159,3 +159,25 @@ void sys_level_select(char *letters, i16 *xpos)
 	snprintf(line, sizeof line, "UP OR DOWN PICKS A LEVEL@");
 	menutext(line, 160 - (i16)(strlen(line) - 1) * 6, 170);
 }
+
+// ---- Cheats ------------------------------------------------------------------
+
+int sys_cheat(int which)
+{
+	return which >= 0 && which < CHEAT_COUNT && settings.cheat[which];
+}
+
+int sys_power(int n)
+{
+	static const int cheat_for[5] = { -1, CHEAT_TRIPLE, CHEAT_POWER, CHEAT_SHIELD, CHEAT_KILLER };
+	return powerup == n || (n >= 1 && n <= 4 && sys_cheat(cheat_for[n]));
+}
+
+void sys_cheats_frame(void)
+{
+	if (sys_cheat(CHEAT_GOD)) health = difficulty < 2 ? 10 : 6;
+	if (sys_cheat(CHEAT_BOMBS) && bombs < 9) bombs = 9;
+	if (sys_cheat(CHEAT_AMMO))
+		for (int i = 2; i < 10; i++)
+			if (weapon[i] && ammo[i] < 1584) ammo[i] = 1584;
+}

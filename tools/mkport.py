@@ -259,6 +259,19 @@ clearhud:
                       ('\t\t\t\t\t\tif (playershotgraphic2[%s] == spritebuffer + bomboffset)\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\tsys_event(SYS_EV_EXPLODE, pshot[%s][9] + 3, pshot[%s][10] + 3, 32 | 256);  // PORT: effects (256: from the scatter bomb)\n\t\t\t\t\t\t\tsoundplay(3, 0, sound_explo2offset, 500, 1);\n' % (c, c, c))
                       if c == 'count2' else
                       ('\t\t\t\telse if (playershotgraphic2[%s] == spritebuffer + bomboffset)\n\t\t\t\t{\n\t\t\t\t\tsys_event(SYS_EV_EXPLODE, pshot[%s][9] + 3, pshot[%s][10] + 3, 32 | 256);  // PORT: effects (256: from the scatter bomb)\n\t\t\t\t\tsoundplay(3, 0, sound_explo2offset, 500, 1);\n' % (c, c, c)), name)
+    # Cheats
+    if name == 'COLLIDE.CPP':
+        s = patch(s, '\t\t\t\t\t\thealth -= sd[count][43];\n',
+                  '\t\t\t\t\t\tif (!sys_cheat(CHEAT_GOD)) health -= sd[count][43];  // PORT: cheats\n', name)
+    if name == 'MONSTER.CPP':
+        s = patch(s, 'void subtractammo(void)\n{\n',
+                  'void subtractammo(void)\n{\n\tif (sys_cheat(CHEAT_AMMO)) return;  // PORT: cheats\n', name)
+        s = patch(s, '\t\t\t\t\tbombs--;\n', '\t\t\t\t\tif (!sys_cheat(CHEAT_BOMBS)) bombs--;  // PORT: cheats\n', name)
+    if name == 'XTERM1.CPP':
+        s = patch(s, '\t\t\tif (nextpowerup != 0) powerup = nextpowerup;\n',
+                  '\t\t\tif (nextpowerup != 0) powerup = nextpowerup;\n\t\t\tsys_cheats_frame();  // PORT: cheats\n', name)
+    # the power-ups can be on together with the cheats (sys_power: the one picked up, or a cheat)
+    s = re.sub(r'\bpowerup == ([1-4])\b', r'sys_power(\1) /* PORT: cheats */', s)
     s = types(s)
     s = s.replace('i16 carnage_main(i16 argc', 'int carnage_main(int argc')
     if name == 'XTERM1.CPP':

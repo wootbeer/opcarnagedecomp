@@ -9,7 +9,7 @@
 #include <stdio.h>
 #include <math.h>
 
-enum { PAGE_MAIN, PAGE_REMAP, PAGE_EFFECTS, PAGE_PICTURE, PAGE_ACCESS, PAGE_SOUND, PAGE_CONTROLS, PAGE_MORE };
+enum { PAGE_MAIN, PAGE_REMAP, PAGE_EFFECTS, PAGE_PICTURE, PAGE_ACCESS, PAGE_SOUND, PAGE_CONTROLS, PAGE_MORE, PAGE_CHEATS };
 
 struct item
 {
@@ -21,7 +21,7 @@ struct item
 	int disabled;
 };
 
-enum { DO_RESUME = 1, DO_REMAP, DO_QUIT, DO_RESET, DO_BACK, DO_EFFECTS, DO_ALL_ON, DO_ALL_OFF, DO_PICTURE, DO_ACCESS, DO_SOUND, DO_CONTROLS, DO_MORE };
+enum { DO_RESUME = 1, DO_REMAP, DO_QUIT, DO_RESET, DO_BACK, DO_EFFECTS, DO_ALL_ON, DO_ALL_OFF, DO_PICTURE, DO_ACCESS, DO_SOUND, DO_CONTROLS, DO_MORE, DO_CHEATS };
 
 static int open_state, page, selected;
 static int changed, quit;
@@ -122,6 +122,7 @@ static void build(void)
 		action("Effects", DO_EFFECTS);
 		action("Accessibility", DO_ACCESS);
 		action("Controls", DO_CONTROLS);
+		action("Cheats", DO_CHEATS);
 		action("Quit", DO_QUIT);
 	}
 	else if (page == PAGE_PICTURE)
@@ -158,6 +159,17 @@ static void build(void)
 		choice("Wall marks", &settings.fx_wallmarks, onoff_names, 2);
 		choice("Shell casings", &settings.fx_casings, onoff_names, 2);
 		action("Back", DO_EFFECTS);
+	}
+	else if (page == PAGE_CHEATS)
+	{
+		choice("God mode", &settings.cheat[0], onoff_names, 2);
+		choice("Unlimited ammo", &settings.cheat[1], onoff_names, 2);
+		choice("Unlimited bombs", &settings.cheat[2], onoff_names, 2);
+		choice("Always power weapons", &settings.cheat[3], onoff_names, 2);
+		choice("Always triple", &settings.cheat[4], onoff_names, 2);
+		choice("Always shield", &settings.cheat[5], onoff_names, 2);
+		choice("Always killer", &settings.cheat[6], onoff_names, 2);
+		action("Back", DO_BACK);
 	}
 	else if (page == PAGE_CONTROLS)
 	{
@@ -299,6 +311,7 @@ static void activate(item *it)
 	case DO_SOUND: set_page(PAGE_SOUND); break;
 	case DO_CONTROLS: set_page(PAGE_CONTROLS); break;
 	case DO_MORE: set_page(PAGE_MORE); break;
+	case DO_CHEATS: set_page(PAGE_CHEATS); break;
 	case DO_ALL_ON:
 	case DO_ALL_OFF:
 		settings.fx_muzzle = settings.fx_sparks = settings.fx_explosions = settings.fx_shake =
@@ -428,7 +441,7 @@ void menu_draw(int w, int h)
 	draw2d_box((l.x0 + l.x1) / 2, (ptop + pbottom) / 2, (l.x1 - l.x0) / 2 + 8 * l.scale,
 		(pbottom - ptop) / 2, 8 * l.scale, 0.05f, 0.05f, 0.07f, 0.85f);
 	draw2d_text(page == PAGE_MAIN ? "SETTINGS" : page == PAGE_EFFECTS ? "EFFECTS" : page == PAGE_PICTURE ? "PICTURE"
-		: page == PAGE_ACCESS ? "ACCESSIBILITY" : page == PAGE_SOUND ? "SOUND" : page == PAGE_CONTROLS ? "CONTROLS" : page == PAGE_MORE ? "MORE EFFECTS" : "REMAP GAMEPAD", w / 2.0f, l.top - 1.3f * l.row_h,
+		: page == PAGE_ACCESS ? "ACCESSIBILITY" : page == PAGE_SOUND ? "SOUND" : page == PAGE_CONTROLS ? "CONTROLS" : page == PAGE_MORE ? "MORE EFFECTS" : page == PAGE_CHEATS ? "CHEATS" : "REMAP GAMEPAD", w / 2.0f, l.top - 1.3f * l.row_h,
 		l.scale + 1, 0, 1, 0.85f, 0.4f, 1);
 	float pad = 8 * l.scale;
 	for (int i = 0; i < nitems; i++)

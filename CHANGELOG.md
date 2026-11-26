@@ -8,6 +8,7 @@ Unreleased
 - More effects: Wall marks (bullet holes, scorch from fire, lighter scorch from plasma) and Shell casings. Off by Default
 - Widescreen: the weapon name and health bar get the same drop shadow as the rest of the status line
 - Lava glow colours the enemies a little less
+- Cheats page: God mode, Unlimited ammo, Unlimited bombs, Always power weapons, Always triple, Always shield, Always killer
 - Android: Screen rate setting, for phones with 90 or 120 Hz screens
 - Faster on weak phones: the effects' pixels are drawn in batches instead of one at a time
 - Android: fixes for more phones and gamepads. Picks a plain screen format (some Mali and Samsung phones showed black or wrong colours), effects shader math that holds up on Mali GPUs (heat shimmer, moving shadows), right stick and triggers found on gamepads that use other axes, more Start and A buttons, fingerprint readers and such no longer count as a gamepad (that hid the touch controls), buttons let go when a gamepad disconnects
