@@ -138,7 +138,8 @@ static void handle(const event &e)
 		if (settings.fx_muzzle)
 		{
 			const float *d = dir8[e.value & 7];
-			glow(x + 1 + d[0] * 2, y + 1 + d[1] * 2, 5, 0.06f, 1, 0.85f, 0.45f, 0.9f);   // just past the barrel
+			// shots start partway along the gun; the barrel ends about 6 pixels on
+			glow(x + 1 + d[0] * 7, y + 1 + d[1] * 7, 5, 0.06f, 1, 0.85f, 0.45f, 0.9f);
 		}
 		break;
 	case SYS_EV_HIT:
