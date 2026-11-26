@@ -20,8 +20,8 @@ static std::atomic<unsigned> ev_head(0), ev_tail(0);
 void sys_event(int type, int x, int y, int value)
 {
 	sound_event(type, x, value);   // stereo and Heavy impacts
-	// Brutal: a hit stop, the game holding still for a moment on big kills
-	if (settings.fx_intensity == INTENSITY_BRUTAL && !settings.reduce_motion)
+	// Carnage: a hit stop, the game holding still for a moment on big kills
+	if (settings.fx_intensity == INTENSITY_CARNAGE && !settings.reduce_motion)
 	{
 		int how = value & 255, points = value >> 16;
 		if (type == SYS_EV_KILL && how == 99) sys_hitstop_ms = 140;
@@ -75,15 +75,15 @@ static int nflashes;
 
 static float shake_amount, shake_x, shake_y;
 static float quake;   // seconds of the mega bomb's long shake left
-static float recoil_x, recoil_y;   // Brutal: the picture kicks back from each shot
+static float recoil_x, recoil_y;   // Carnage: the picture kicks back from each shot
 static float damage_flash;
 static float rumble_strength;
 static int rumble_ms;
 
-// Intensity Brutal: more particles, longer smoke, harder shake and rumble
+// Intensity Carnage: more particles, longer smoke, harder shake and rumble
 static int more(int n)
 {
-	return settings.fx_intensity == INTENSITY_BRUTAL ? (n * 9 + 4) / 5 : n;
+	return settings.fx_intensity == INTENSITY_CARNAGE ? (n * 9 + 4) / 5 : n;
 }
 
 static float frand(float lo, float hi)
@@ -205,7 +205,7 @@ static void smoke(float x, float y, int n, float size)
 	n = more(n);
 	for (int i = 0; i < n; i++)
 	{
-		float life = frand(0.8f, 1.4f) * (settings.fx_intensity == INTENSITY_BRUTAL ? 1.6f : 1);
+		float life = frand(0.8f, 1.4f) * (settings.fx_intensity == INTENSITY_CARNAGE ? 1.6f : 1);
 		particle *p = spawn(P_SMOKE, x + frand(-size, size) * 0.4f, y + frand(-size, size) * 0.4f, life);
 		if (!p) return;
 		p->vx = frand(-6, 6);
@@ -222,15 +222,15 @@ static void smoke(float x, float y, int n, float size)
 static void shake(float amount)
 {
 	if (!settings.fx_shake || settings.reduce_motion) return;
-	int brutal = settings.fx_intensity == INTENSITY_BRUTAL;
-	shake_amount += amount * (brutal ? 1.4f : 1);
-	if (shake_amount > (brutal ? 8 : 6)) shake_amount = brutal ? 8.0f : 6.0f;
+	int carnage = settings.fx_intensity == INTENSITY_CARNAGE;
+	shake_amount += amount * (carnage ? 1.4f : 1);
+	if (shake_amount > (carnage ? 8 : 6)) shake_amount = carnage ? 8.0f : 6.0f;
 }
 
 static void rumble(float strength, int ms)
 {
 	if (!settings.rumble) return;
-	if (settings.fx_intensity == INTENSITY_BRUTAL) { strength *= 1.3f; if (strength > 1) strength = 1; ms = ms * 4 / 3; }
+	if (settings.fx_intensity == INTENSITY_CARNAGE) { strength *= 1.3f; if (strength > 1) strength = 1; ms = ms * 4 / 3; }
 	if (strength > rumble_strength) rumble_strength = strength;
 	if (ms > rumble_ms) rumble_ms = ms;
 }
@@ -245,7 +245,7 @@ static void handle(const event &e)
 	switch (e.type)
 	{
 	case SYS_EV_FIRE:
-		if (settings.fx_intensity == INTENSITY_BRUTAL && settings.fx_shake && !settings.reduce_motion)
+		if (settings.fx_intensity == INTENSITY_CARNAGE && settings.fx_shake && !settings.reduce_motion)
 		{
 			const float *d = dir8[e.value & 7];
 			recoil_x = -d[0] * 1.2f;

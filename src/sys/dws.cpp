@@ -14,7 +14,7 @@
 //   Bass boost     a low shelf on everything
 //   Heavy impacts  a kick under every shot and more body on the gun, a low
 //                  boom under explosions and bombs, thuds on hits, and the
-//                  music dips for a moment on big ones. Brutal: more of all
+//                  music dips for a moment on big ones. Carnage: more of all
 
 #include "sys.h"
 #include "CARNAGE.H"
@@ -152,8 +152,8 @@ void sound_event(int type, int x, int value)
 	if (type != SYS_EV_FIRE && type != SYS_EV_HURT && type != SYS_EV_DEATH && type != SYS_EV_HITBOX && type != SYS_EV_ROOM && type != SYS_EV_NUKE)
 		sys_sound_at(x);
 	if (!settings.impacts || !device) return;
-	// Brutal: louder and longer
-	float a = settings.impacts == IMPACTS_BRUTAL ? 1.45f : 1, t = settings.impacts == IMPACTS_BRUTAL ? 1.3f : 1;
+	// Carnage: louder and longer
+	float a = settings.impacts == IMPACTS_CARNAGE ? 1.45f : 1, t = settings.impacts == IMPACTS_CARNAGE ? 1.3f : 1;
 	uint64_t now = plat_ticks_us();
 	sys_audio_lock();
 	switch (type)
@@ -366,12 +366,12 @@ static void mix_enhanced(short *out, int n, int volume)
 	float level[4];
 	for (int k = 0; k < 4; k++) level[k] = kind_volume(k) / 100.0f;
 	// Heavy impacts: the low end of the gun and the other effects, added again
-	float gun_body = settings.impacts == IMPACTS_BRUTAL ? 1.8f : settings.impacts ? 1.1f : 0;
-	float fx_body = settings.impacts == IMPACTS_BRUTAL ? 0.9f : settings.impacts ? 0.5f : 0;
+	float gun_body = settings.impacts == IMPACTS_CARNAGE ? 1.8f : settings.impacts ? 1.1f : 0;
+	float fx_body = settings.impacts == IMPACTS_CARNAGE ? 0.9f : settings.impacts ? 0.5f : 0;
 	static float body_lp[2][2][2];   // [gun, others][left, right][two poles]
 	// with the impacts' extra low end, a little lower before the limiter so
 	// the hits keep their punch instead of being squashed
-	float trim = gain * (settings.impacts == IMPACTS_BRUTAL ? 0.72f : settings.impacts ? 0.82f : 1);
+	float trim = gain * (settings.impacts == IMPACTS_CARNAGE ? 0.72f : settings.impacts ? 0.82f : 1);
 
 	for (int i = 0; i < n; i++)
 	{

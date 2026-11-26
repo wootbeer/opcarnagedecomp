@@ -9,14 +9,14 @@ Unreleased
 - Picture settings: screen filters (LCD, CRT, CRT curved, Scanlines, Smooth), bloom, color looks including one for each sector, brightness
 - Accessibility: Reduce flashing and Reduce motion
 - Widescreen: the rooms fill a 16:9 or wider screen, with the status line on top
-- Effects Intensity: Normal or Brutal (more of everything, recoil, a hit stop on big kills)
+- Effects Intensity: Normal or Carnage (more of everything, recoil, a hit stop on big kills)
 - Controls page: twin-stick aim with the right stick (8 or 16 directions), swap sticks, stick dead zone, mouse aim on PC. Remap Gamepad moved there
 - Effects: Scorch and blood, Shadows, Lighting (On or Dark), Hit flash, Gore and debris
 - Heavy impacts: a wet thud on flesh, a clank on metal, and a boom when an enemy dies
 - Blood, gibs, debris, sparks and the marks they leave are drawn in the game's own pixels, with a fine mist of blood, dust and embers
 - Only big explosions and tough enemies (150 points or more) shake the screen
 - The mega bomb gets a blast of its own: shockwaves across the room, smoke, sparks, light, a long rumbling shake and a deep boom. The scatter bomb shakes and booms a little less
-- Sound settings: Music, Sound effects and Voices levels, More channels, Stereo, Reverb, Bass boost, Heavy impacts (On or Brutal). Volume moved to the Sound page
+- Sound settings: Music, Sound effects and Voices levels, More channels, Stereo, Reverb, Bass boost, Heavy impacts (On or Carnage). Volume moved to the Sound page
 
 0.2.0
 -----
