@@ -92,16 +92,25 @@ void sys_log(const char *fmt, ...)
 	va_end(ap);
 }
 
-// Skip waits: the shell calls sys_skip_press on any key, button or tap
-static volatile uint64_t skip_at;
+// Skip waits: the shell calls sys_skip_press on any key, button or tap. A
+// press is kept for up to 2 seconds until a wait sees it (it may come during
+// a fade); from then on every wait for the next 0.6 seconds ends too, so one
+// press gets through a whole screen.
+static volatile uint64_t skip_pressed, skip_used;
 
 void sys_skip_press(void)
 {
-	if (settings.skip_waits) skip_at = plat_ticks_us();
+	if (settings.skip_waits) skip_pressed = plat_ticks_us();
 }
 
 int sys_skip_active(void)
 {
-	uint64_t at = skip_at;
-	return at && plat_ticks_us() - at < 300000;
+	uint64_t now = plat_ticks_us(), pressed = skip_pressed;
+	if (pressed && now - pressed < 2000000)
+	{
+		skip_pressed = 0;
+		skip_used = now;
+		return 1;
+	}
+	return skip_used && now - skip_used < 600000;
 }

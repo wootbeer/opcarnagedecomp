@@ -65,7 +65,7 @@ F10, Start on a gamepad, or MENU on the touch controls opens the settings. The g
 - Display: Default (4:3), Stretch or Integer (whole-number scaling)
 - Full screen (PC)
 - Volume
-- Skip waits: any key, button or tap skips the logos, the intro and screen waits
+- Skip waits: any key, button or tap skips the logos, the intro and screen waits. On by Default
 - Touch controls: Auto, Always or Off. Off leaves just the MENU button (Android)
 - Touch size and opacity (Android)
 - Effects: muzzle flash, sparks, explosions (smoke, shockwave rings and glow), screen shake, damage flash and rumble. All off by Default

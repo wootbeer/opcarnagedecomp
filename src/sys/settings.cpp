@@ -26,7 +26,7 @@ void settings_defaults(void)
 	for (int i = 0; i < PAD_NREMAP; i++) settings.map[i] = default_map[i];
 	settings.fx_muzzle = settings.fx_sparks = settings.fx_explosions = 0;
 	settings.fx_shake = settings.fx_damage = settings.rumble = 0;
-	settings.skip_waits = 0;
+	settings.skip_waits = 1;
 }
 
 // on/off settings saved by name
@@ -34,7 +34,7 @@ static struct { const char *name; int *value; } flags[] = {
 	{ "fx_muzzle", &settings.fx_muzzle }, { "fx_sparks", &settings.fx_sparks },
 	{ "fx_explosions", &settings.fx_explosions }, { "fx_shake", &settings.fx_shake },
 	{ "fx_damage", &settings.fx_damage }, { "rumble", &settings.rumble },
-	{ "skip_waits", &settings.skip_waits } };
+	{ "skip", &settings.skip_waits } };
 #define NFLAGS (int)(sizeof flags / sizeof flags[0])
 
 static void path(char *out, size_t size)
@@ -67,7 +67,7 @@ void settings_load(void)
 		else if (!strcmp(key, "touch_mode")) settings.touch_mode = v;
 		else if (!strcmp(key, "touch_size")) settings.touch_size = v;
 		else if (!strcmp(key, "touch_opacity")) settings.touch_opacity = v;
-		else if (!strncmp(key, "fx_", 3) || !strcmp(key, "rumble") || !strcmp(key, "skip_waits"))
+		else if (!strncmp(key, "fx_", 3) || !strcmp(key, "rumble") || !strcmp(key, "skip"))
 		{
 			for (int i = 0; i < NFLAGS; i++)
 				if (!strcmp(key, flags[i].name)) *flags[i].value = v != 0;

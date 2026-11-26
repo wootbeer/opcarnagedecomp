@@ -361,6 +361,7 @@ void fadein(char far *buffer)
 		for (count2 = 0; count2 < 768; count2++)
 			fadepallette[count2] = buffer[count2] * count / 32;
 
+		if (count < 31 && sys_skip_active()) continue;  // PORT: Skip waits jumps to the end
 		setpallette(fadepallette, 0, 128);
 		setpallette(fadepallette, 128, 128);
 	}
@@ -379,6 +380,7 @@ void fade2white(char far *buffer)
 			if (buffer[count2] > 63) buffer[count2] = 63;
 		}
 
+		if (count < 22 && sys_skip_active()) continue;  // PORT: Skip waits jumps to the end
 		setpallette(buffer, 0, 128);
 		setpallette(buffer, 128, 128);
 	}
@@ -399,6 +401,7 @@ void fadefromwhite(char far *buffer)
 			if (fadepallette[count2] < buffer[count2]) fadepallette[count2] = buffer[count2];
 		}
 
+		if (count < 62 && sys_skip_active()) continue;  // PORT: Skip waits jumps to the end
 		setpallette(fadepallette, 0, 128);
 		setpallette(fadepallette, 128, 128);
 	}
@@ -415,6 +418,7 @@ void fadeout(char far *buffer)
 		for (count2 = 0; count2 < 768; count2++)
 			fadepallette[count2] = buffer[count2] * (32 - count) / 32;
 
+		if (count < 31 && sys_skip_active()) continue;  // PORT: Skip waits jumps to the end
 		setpallette(fadepallette, 0, 128);
 		setpallette(fadepallette, 128, 128);
 	}

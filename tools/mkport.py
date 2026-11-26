@@ -138,6 +138,10 @@ clearhud:
     if name == 'OPTIONS.CPP':
         s = patch(s, 'if (keybstatus[57] | keybstatus[1] == 1) goto skipintro;',
                   'if (keybstatus[57] | keybstatus[1] == 1 || sys_skip_active()) goto skipintro;  // PORT: Skip waits', name, count=4)
+        s = patch(s, '\tfor (count = 0; count < waitperiod; count++)\n\t{\n\t\tchecktimer();\n',
+                  '\tfor (count = 0; count < waitperiod; count++)\n\t{\n\t\tif (sys_skip_active()) break;  // PORT: Skip waits\n\t\tchecktimer();\n', name)
+        s = patch(s, '\tfor (count = 80; count >= 0; count -= 16)\n\t{\n\t\tchecktimer();\n\t\tincscale(spritebuffer + 20000,',
+                  '\tfor (count = 80; count >= 0; count -= 16)\n\t{\n\t\tif (sys_skip_active()) goto skipintro;  // PORT: Skip waits\n\t\tchecktimer();\n\t\tincscale(spritebuffer + 20000,', name)
     if name == 'SOUND.CPP':
         for ch in ('dplay1a', 'dplay2', 'dplay3', 'dplay4'):
             s = patch(s, '\t\tdo ; while (!dws_DSoundStatus(%s.soundnum, &status) ||\n' % ch,
