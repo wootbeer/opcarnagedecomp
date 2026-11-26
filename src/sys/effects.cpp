@@ -478,9 +478,9 @@ static void ambient_effects(float dt)
 		for (int i = 1; i < n; i++)
 		{
 			// pickups: objects (type 7) made by initextra, which marks them 48 = 2
-			if (sd[i][1] != 7 || sd[i][48] != 2 || sd[i][18] <= 0 || frand(0, 1) > dt * 5) continue;
+			if (sd[i][1] != 7 || sd[i][48] != 2 || sd[i][18] <= 0 || sd[i][18] > 25 || frand(0, 1) > dt * 1.5f) continue;
 			particle *p = spawn(P_TWINKLE, sd[i][9] + frand(-1, sd[i][2] + 1), sd[i][10] + frand(-1, sd[i][3] + 1), frand(0.3f, 0.5f));
-			if (p) { p->r = 1; p->g = 0.95f; p->b = 0.6f; p->a = 0.9f; }
+			if (p) { p->r = 1; p->g = 0.95f; p->b = 0.7f; p->a = 0.45f; p->size = 1; }   // size 1: a small one
 		}
 	static short last_x[50], last_y[50], last_type[50];
 	static float moved[50];
@@ -687,7 +687,7 @@ void effects_draw(int x, int y, int vw, int vh, int w, int h)
 			case P_TWINKLE:   // a plus that grows and shrinks
 				if (pass == 1)
 				{
-					int arm = (int)(sinf(t * 3.1416f) * 2.5f + 0.5f);
+					int arm = (int)(sinf(t * 3.1416f) * (p->size == 1 ? 1.4f : 2.5f) + 0.5f);
 					pixel(p->x, p->y, 1, 1, 1, 1, p->a);
 					for (int k = 1; k <= arm; k++)
 					{
