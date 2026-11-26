@@ -4,6 +4,7 @@
 #include "sys.h"
 #include "settings.h"
 #include "CARNAGE.H"
+#include <math.h>
 
 // Send a make or break code through the keyboard interrupt handler.
 // index is the keybstatus index (scan code, +128 for E0 keys).
@@ -18,10 +19,47 @@ void sys_send_key(int index, int down)
 	else newkeybhandler((unsigned char)(index | (down ? 0 : 0x80)));
 }
 
+// ---- aiming (Controls) ------------------------------------------------------
+
+static volatile int pad_aim = -1, pad_fire, mouse_aim = -1, mouse_fire;
+
+// 0-15 from a direction (0 up, clockwise), or every other one for 8
+static int aim_from(float x, float y)
+{
+	float a = atan2f(x, -y);
+	if (a < 0) a += 6.2831853f;
+	if (settings.aim16) return (int)lrintf(a / 6.2831853f * 16) & 15;
+	return ((int)lrintf(a / 6.2831853f * 8) & 7) * 2;
+}
+
+void sys_mouse_aim(float dx, float dy, int fire)
+{
+	if (dx == 0 && dy == 0) { mouse_aim = -1; return; }
+	mouse_aim = aim_from(dx, dy);
+	mouse_fire = fire;
+}
+
+int sys_aim_dir(void)
+{
+	int d = pad_aim;
+	return d >= 0 ? d : mouse_aim;
+}
+
+int sys_aim_fires(void)
+{
+	return pad_aim >= 0 ? pad_fire : mouse_fire;
+}
+
+int sys_shot_dir(int shootrotation)
+{
+	int d = sys_aim_dir();
+	return d >= 0 ? d : shootrotation * 2;
+}
+
 // The gamepad is mapped onto the keys the game reads:
 //
 // left stick / d-pad  -> movement keys (and the arrow keys the menus use)
-// right stick         -> fire directions (the Advanced control method)
+// right stick         -> aim, and fire (Controls: Right stick, Swap sticks)
 // and each remappable button does one of these (Remap Gamepad in the menu):
 //   Fire    fire, Enter, Y (yes in the Y/N questions)
 //   Esc     Esc, N (no)
@@ -39,21 +77,27 @@ void sys_pad_update(const sys_pad *pad, unsigned touch)
 	unsigned act = touch;
 	if (pad)
 	{
-		const float dead = 0.37f;
+		const float dead = settings.dead_zone / 100.0f;
 		unsigned b = pad->buttons;
+		float mx = pad->lx, my = pad->ly, ax = pad->rx, ay = pad->ry;
+		if (settings.swap_sticks) { mx = pad->rx; my = pad->ry; ax = pad->lx; ay = pad->ly; }
 		if (pad->lt > 0.5f) b |= PAD_BIT(PAD_L2);
 		if (pad->rt > 0.5f) b |= PAD_BIT(PAD_R2);
 		for (int i = 0; i < PAD_NREMAP; i++)
 			if (b & PAD_BIT(i)) act |= ACT_BIT(settings.map[i]);
-		if (pad->ly < -dead || (b & PAD_BIT(PAD_UP))) act |= SYS_MOVE_UP;
-		if (pad->ly > dead || (b & PAD_BIT(PAD_DOWN))) act |= SYS_MOVE_DOWN;
-		if (pad->lx < -dead || (b & PAD_BIT(PAD_LEFT))) act |= SYS_MOVE_LEFT;
-		if (pad->lx > dead || (b & PAD_BIT(PAD_RIGHT))) act |= SYS_MOVE_RIGHT;
-		if (pad->ry < -dead) want[keyfireup] = 1;
-		if (pad->ry > dead) want[keyfiredown] = 1;
-		if (pad->rx < -dead) want[keyfireleft] = 1;
-		if (pad->rx > dead) want[keyfireright] = 1;
+		if (my < -dead || (b & PAD_BIT(PAD_UP))) act |= SYS_MOVE_UP;
+		if (my > dead || (b & PAD_BIT(PAD_DOWN))) act |= SYS_MOVE_DOWN;
+		if (mx < -dead || (b & PAD_BIT(PAD_LEFT))) act |= SYS_MOVE_LEFT;
+		if (mx > dead || (b & PAD_BIT(PAD_RIGHT))) act |= SYS_MOVE_RIGHT;
+		// the aim stick: the direction while it's pushed past the dead zone
+		if (settings.aim_stick != AIM_OFF && ax * ax + ay * ay > dead * dead)
+		{
+			pad_aim = aim_from(ax, ay);
+			pad_fire = settings.aim_stick == AIM_FIRE;
+		}
+		else pad_aim = -1;
 	}
+	else pad_aim = -1;
 	// the configured movement keys, plus the E0 arrow keys the menus read
 	if (act & SYS_MOVE_UP) want[keyup] = want[200] = 1;
 	if (act & SYS_MOVE_DOWN) want[keydown] = want[208] = 1;

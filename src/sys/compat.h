@@ -93,6 +93,13 @@ void soundplay_at(int x, char channel, char page, u16 offset, i16 priority, i16 
 void sys_sound_at(int x);
 void sys_sound_replaced(u16 soundnum);
 
+// Controls: where the player aims with the right stick or the mouse, 0-15
+// (0 up, clockwise, as adddeltx), or -1; whether that also fires; and the
+// direction (0-15) a shot goes in for the player's shootrotation
+int sys_aim_dir(void);
+int sys_aim_fires(void);
+int sys_shot_dir(int shootrotation);
+
 // Widescreen: on while the game shows its rooms with the status line at the
 // bottom (statusline() was drawn), off when a full screen picture or a cleared
 // screen comes up

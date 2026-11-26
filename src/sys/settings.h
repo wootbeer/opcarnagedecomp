@@ -19,6 +19,7 @@ enum
 enum { ACT_NONE, ACT_FIRE, ACT_ESC, ACT_BOMB, ACT_WEAPON, ACT_PAUSE, ACT_COUNT };
 
 enum { DISPLAY_DEFAULT, DISPLAY_STRETCH, DISPLAY_INTEGER, DISPLAY_COUNT };
+enum { AIM_OFF, AIM_FIRE, AIM_ONLY, AIM_COUNT };
 enum { LIGHT_OFF, LIGHT_ON, LIGHT_DARK, LIGHT_COUNT };
 enum { IMPACTS_OFF, IMPACTS_ON, IMPACTS_BRUTAL, IMPACTS_COUNT };
 enum { REVERB_OFF, REVERB_LOW, REVERB_MEDIUM, REVERB_HIGH, REVERB_COUNT };
@@ -38,6 +39,12 @@ struct sys_settings_t
 	int touch_size;      // percent
 	int touch_opacity;   // percent
 	int map[PAD_NREMAP]; // ACT_* for each remappable button
+	// Controls
+	int aim_stick;       // AIM_*: the right stick aims (and fires)
+	int aim16;           // aim in 16 directions instead of 8
+	int swap_sticks;     // move with the right stick, aim with the left
+	int dead_zone;       // percent of the stick's travel
+	int mouse_aim;       // PC: aim at the mouse pointer, left button fires, right button bomb
 	// Effects, all off by Default (the original look)
 	int fx_muzzle;       // muzzle flash
 	int fx_sparks;       // sparks where shots hit

@@ -9,7 +9,7 @@
 #include <stdio.h>
 #include <math.h>
 
-enum { PAGE_MAIN, PAGE_REMAP, PAGE_EFFECTS, PAGE_PICTURE, PAGE_ACCESS, PAGE_SOUND };
+enum { PAGE_MAIN, PAGE_REMAP, PAGE_EFFECTS, PAGE_PICTURE, PAGE_ACCESS, PAGE_SOUND, PAGE_CONTROLS };
 
 struct item
 {
@@ -21,7 +21,7 @@ struct item
 	int disabled;
 };
 
-enum { DO_RESUME = 1, DO_REMAP, DO_QUIT, DO_RESET, DO_BACK, DO_EFFECTS, DO_ALL_ON, DO_ALL_OFF, DO_PICTURE, DO_ACCESS, DO_SOUND };
+enum { DO_RESUME = 1, DO_REMAP, DO_QUIT, DO_RESET, DO_BACK, DO_EFFECTS, DO_ALL_ON, DO_ALL_OFF, DO_PICTURE, DO_ACCESS, DO_SOUND, DO_CONTROLS };
 
 static int open_state, page, selected;
 static int changed, quit;
@@ -30,6 +30,8 @@ static int nitems;
 
 static const char *const display_names[] = { "Default", "Stretch", "Integer" };
 static const char *const wide_names[] = { "Off", "16:9", "Full" };
+static const char *const aim_names[] = { "Off", "Aim and fire", "Aim" };
+static const char *const aimdir_names[] = { "8", "16" };
 static const char *const light_names[] = { "Off", "On", "Dark" };
 static const char *const impact_names[] = { "Off", "On", "Brutal" };
 static const char *const reverb_names[] = { "Off", "Low", "Medium", "High" };
@@ -94,7 +96,7 @@ static void build(void)
 		action("Picture", DO_PICTURE);
 		action("Effects", DO_EFFECTS);
 		action("Accessibility", DO_ACCESS);
-		action("Remap Gamepad", DO_REMAP);
+		action("Controls", DO_CONTROLS);
 		action("Quit", DO_QUIT);
 	}
 	else if (page == PAGE_PICTURE)
@@ -116,6 +118,18 @@ static void build(void)
 		choice("Reverb", &settings.reverb, reverb_names, REVERB_COUNT);
 		choice("Bass boost", &settings.bass, onoff_names, 2);
 		choice("Heavy impacts", &settings.impacts, impact_names, IMPACTS_COUNT);
+		action("Back", DO_BACK);
+	}
+	else if (page == PAGE_CONTROLS)
+	{
+		choice("Right stick", &settings.aim_stick, aim_names, AIM_COUNT);
+		choice("Aim directions", &settings.aim16, aimdir_names, 2);
+		choice("Swap sticks", &settings.swap_sticks, onoff_names, 2);
+		number("Stick dead zone", &settings.dead_zone, 10, 5, 11);
+#ifndef __ANDROID__
+		choice("Mouse aim", &settings.mouse_aim, onoff_names, 2);
+#endif
+		action("Remap Gamepad", DO_REMAP);
 		action("Back", DO_BACK);
 	}
 	else if (page == PAGE_ACCESS)
@@ -151,7 +165,7 @@ static void build(void)
 		start->count = 1;
 		start->disabled = 1;
 		action("Reset to Default", DO_RESET);
-		action("Back", DO_BACK);
+		action("Back", DO_CONTROLS);
 	}
 	(void)touch_names;
 }
@@ -238,6 +252,7 @@ static void activate(item *it)
 	case DO_PICTURE: set_page(PAGE_PICTURE); break;
 	case DO_ACCESS: set_page(PAGE_ACCESS); break;
 	case DO_SOUND: set_page(PAGE_SOUND); break;
+	case DO_CONTROLS: set_page(PAGE_CONTROLS); break;
 	case DO_ALL_ON:
 	case DO_ALL_OFF:
 		settings.fx_muzzle = settings.fx_sparks = settings.fx_explosions = settings.fx_shake =
@@ -269,7 +284,7 @@ void menu_key(int key)
 	case MENU_RIGHT: adjust(&items[selected], 1); break;
 	case MENU_OK: activate(&items[selected]); break;
 	case MENU_BACK:
-		if (page != PAGE_MAIN) set_page(PAGE_MAIN);
+		if (page != PAGE_MAIN) set_page(page == PAGE_REMAP ? PAGE_CONTROLS : PAGE_MAIN);
 		else menu_close();
 		break;
 	case MENU_CLOSE: menu_close(); break;
@@ -364,7 +379,7 @@ void menu_draw(int w, int h)
 	draw2d_box((l.x0 + l.x1) / 2, (ptop + pbottom) / 2, (l.x1 - l.x0) / 2 + 8 * l.scale,
 		(pbottom - ptop) / 2, 8 * l.scale, 0.05f, 0.05f, 0.07f, 0.85f);
 	draw2d_text(page == PAGE_MAIN ? "SETTINGS" : page == PAGE_EFFECTS ? "EFFECTS" : page == PAGE_PICTURE ? "PICTURE"
-		: page == PAGE_ACCESS ? "ACCESSIBILITY" : page == PAGE_SOUND ? "SOUND" : "REMAP GAMEPAD", w / 2.0f, l.top - 1.3f * l.row_h,
+		: page == PAGE_ACCESS ? "ACCESSIBILITY" : page == PAGE_SOUND ? "SOUND" : page == PAGE_CONTROLS ? "CONTROLS" : "REMAP GAMEPAD", w / 2.0f, l.top - 1.3f * l.row_h,
 		l.scale + 1, 0, 1, 0.85f, 0.4f, 1);
 	float pad = 8 * l.scale;
 	for (int i = 0; i < nitems; i++)

@@ -82,6 +82,9 @@ struct sys_pad
 #define SYS_MOVE_LEFT (1u << 10)
 #define SYS_MOVE_RIGHT (1u << 11)
 void sys_pad_update(const sys_pad *pad, unsigned touch);
+// Mouse aim (PC): from the player toward the pointer, in game pixels; 0, 0
+// for none. fire: the button is held.
+void sys_mouse_aim(float dx, float dy, int fire);
 
 // Sound card
 void sys_audio_open(void);

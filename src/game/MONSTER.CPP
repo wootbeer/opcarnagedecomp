@@ -134,6 +134,11 @@ void playercontrol(void)
 		}
 		else rotation = shootrotation;
 		if (buttonfire == 1 && playerrunningcounter == 0) ctrl = 1;
+		if (sys_aim_dir() >= 0 && playerrunningcounter == 0 && demomode == 0)  // PORT: aim with the right stick or the mouse
+		{
+			shootrotation = ((sys_aim_dir() + 1) >> 1) & 7;
+			if (sys_aim_fires()) { buttonfire = 1; ctrl = 1; }
+		}
 
 		if (supermario == 0)
 		{
@@ -406,8 +411,9 @@ void initplayershot(i16 x, i16 y)
 
 	for (count = 0; count < 3; count++)
 	{
-		count2 = shootrotation * 2 + count - 1;
+		count2 = sys_shot_dir(shootrotation) + count - 1;  // PORT: was shootrotation * 2 (16-direction aim)
 		if (count2 < 0) count2 = 15;
+		if (count2 > 15) count2 = 0;  // PORT
 
 		dx = adddeltx[count2] * 4;
 		dy = adddelty[count2] * 4;

@@ -132,7 +132,34 @@ static void apply_settings(void)
 		fullscreen_now = settings.fullscreen;
 		SDL_SetWindowFullscreen(window, fullscreen_now ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
 	}
-	SDL_ShowCursor(fullscreen_now && !menu_is_open() ? SDL_DISABLE : SDL_ENABLE);
+	SDL_ShowCursor(fullscreen_now && !menu_is_open() && !settings.mouse_aim ? SDL_DISABLE : SDL_ENABLE);
+}
+
+// Mouse aim (Controls, PC): in the rooms, aim from the player toward the
+// pointer; the left button fires, the right button drops a bomb
+static void mouse_aim(int w, int h, float scale)
+{
+	static int bomb_held;
+	int mx, my;
+	Uint32 b = SDL_GetMouseState(&mx, &my);
+	int on = settings.mouse_aim && !menu_is_open() && sys_videomode == 0x13 && sys_playfield_on
+		&& (SDL_GetWindowFlags(window) & SDL_WINDOW_MOUSE_FOCUS);
+	if (!on)
+	{
+		sys_mouse_aim(0, 0, 0);
+		b = 0;
+	}
+	else
+	{
+		int x, y, vw, vh;
+		render_rect(w, h, &x, &y, &vw, &vh);
+		float gx = (mx * scale - x) * 320.0f / vw, gy = (my * scale - y) * 200.0f / vh;
+		float dx = gx - (sd[0][9] + sd[0][2] / 2.0f), dy = gy - (sd[0][10] + sd[0][3] / 2.0f);
+		if (dx == 0 && dy == 0) dx = 0.01f;
+		sys_mouse_aim(dx, dy, (b & SDL_BUTTON(SDL_BUTTON_LEFT)) != 0);
+	}
+	int bomb = (b & SDL_BUTTON(SDL_BUTTON_RIGHT)) != 0;
+	if (bomb != bomb_held) { bomb_held = bomb; sys_send_key(0x39, bomb); }
 }
 
 static void set_menu(int open)
@@ -179,6 +206,7 @@ static int menu_key_for(SDL_Scancode s)
 // CARNAGE_MENU    "ms:key ..."  menu keys at a time (o open, u d l r, k ok, b back)
 // CARNAGE_QUIT    ms   exit
 // CARNAGE_WINDOW  "WxH" window size
+// CARNAGE_AIM     "from to dx dy fire" aim like the mouse between two times
 
 static void save_bmp(const char *name, const uint32_t *argb, int w, int h)
 {
@@ -271,6 +299,14 @@ static void test_hooks(Uint32 start, int w, int h)
 		if (ms > now) break;
 		save_window(ms, w, h);
 		winshots += n;
+	}
+	static const char *aim = getenv("CARNAGE_AIM");
+	if (aim)
+	{
+		// "from to dx dy fire": aim (like the mouse) between two times
+		unsigned from, to; float dx, dy; int fire;
+		if (sscanf(aim, "%u %u %f %f %d", &from, &to, &dx, &dy, &fire) == 5 && now >= from && now < to)
+			sys_mouse_aim(dx, dy, fire);
 	}
 	if (quit && now > (Uint32)atoi(quit)) { fflush(stdout); _Exit(0); }
 }
@@ -459,6 +495,7 @@ int main(int argc, char *argv[])
 			menu_pad(0, 0, 0);
 			last_buttons = p.buttons;
 		}
+		mouse_aim(w, h, mouse_scale);
 		if (menu_changed()) apply_settings();
 		if (menu_quit()) goto done;
 		update_hold();

@@ -144,6 +144,17 @@ clearhud:
                   '\tloadfile("graphics\\\\line.res", linegraphic, 448);\n\tsys_text_input(1);  // PORT: the shell can show a keyboard\n', name)
         s = patch(s, '\t} while (letter != 13 && letter != 27);\n\tkeybstatus[28] = keybstatus[1] = 0;\n',
                   '\t} while (letter != 13 && letter != 27);\n\tsys_text_input(0);  // PORT\n\tkeybstatus[28] = keybstatus[1] = 0;\n', name)
+    # Controls: twin-stick (and mouse) aim, in 8 or 16 directions
+    if name == 'MONSTER.CPP':
+        s = patch(s, '\t\tif (buttonfire == 1 && playerrunningcounter == 0) ctrl = 1;\n',
+                  '\t\tif (buttonfire == 1 && playerrunningcounter == 0) ctrl = 1;\n'
+                  '\t\tif (sys_aim_dir() >= 0 && playerrunningcounter == 0 && demomode == 0)  // PORT: aim with the right stick or the mouse\n'
+                  '\t\t{\n'
+                  '\t\t\tshootrotation = ((sys_aim_dir() + 1) >> 1) & 7;\n'
+                  '\t\t\tif (sys_aim_fires()) { buttonfire = 1; ctrl = 1; }\n'
+                  '\t\t}\n', name)
+        s = patch(s, '\t\tcount2 = shootrotation * 2 + count - 1;\n\t\tif (count2 < 0) count2 = 15;\n',
+                  '\t\tcount2 = sys_shot_dir(shootrotation) + count - 1;  // PORT: was shootrotation * 2 (16-direction aim)\n\t\tif (count2 < 0) count2 = 15;\n\t\tif (count2 > 15) count2 = 0;  // PORT\n', name)
     # the mega bomb pickup (it clears the room with a white flash)
     if name == 'MONSTER.CPP':
         s = patch(s, '\tif (sd[num][18] == 23)\n\t\tif (effect == 0)\n\t\t{\n\t\t\teffect = 2;\n\t\t\tfxcounter = 0;\n',
