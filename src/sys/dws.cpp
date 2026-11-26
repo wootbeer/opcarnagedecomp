@@ -110,6 +110,7 @@ struct boom
 	float rumble, rumble_decay, lp;   // low passed noise under it
 	float crack, crack_decay;  // a short bright click (hits)
 	float left, right;
+	int kind;                  // whose level it follows: KIND_EXPLOSION, KIND_GUN or KIND_FX
 };
 
 #define NBOOMS 12
@@ -125,7 +126,7 @@ static float noise(void)
 	return (int)(noise_seed >> 9 & 0xFFFF) / 32768.0f - 1;
 }
 
-static void start_boom(int x, float freq, float to, float seconds, float amp, float rumble, float crack)
+static void start_boom(int kind, int x, float freq, float to, float seconds, float amp, float rumble, float crack)
 {
 	boom *b = NULL;
 	for (int i = 0; i < NBOOMS && !b; i++) if (!booms[i].active) b = &booms[i];
@@ -146,6 +147,7 @@ static void start_boom(int x, float freq, float to, float seconds, float amp, fl
 	b->crack = crack;
 	b->crack_decay = powf(0.001f, 1.0f / (0.03f * RATE));
 	pan_gains(x, &b->left, &b->right);
+	b->kind = kind;
 }
 
 static void dip_music(float to)
@@ -169,50 +171,50 @@ void sound_event(int type, int x, int value)
 	{
 		if (value & 512) break;   // a scatter bomb's bomb: the game plays its own sound
 		float s = (value & 255) / 32.0f;   // 10, 16 or 32 pixels
-		start_boom(x, 80, 30, (0.4f + 0.5f * s) * t, (0.4f + 0.6f * s) * a, (0.3f + 0.45f * s) * a, 0.1f * s * a);
+		start_boom(KIND_EXPLOSION, x, 80, 30, (0.4f + 0.5f * s) * t, (0.4f + 0.6f * s) * a, (0.3f + 0.45f * s) * a, 0.1f * s * a);
 		if ((value & 255) >= 32) dip_music(0.5f);
 		break;
 	}
 	case SYS_EV_BOMB:
-		start_boom(x, 65, 22, 1.2f * t, 0.88f * a, 0.7f * a, 0.13f);
+		start_boom(KIND_EXPLOSION, x, 65, 22, 1.2f * t, 0.88f * a, 0.7f * a, 0.13f);
 		dip_music(0.3f);
 		break;
 	case SYS_EV_NUKE:
 		// deep and long, from everywhere: a sub drop and a rolling rumble
-		start_boom(-1, 52, 18, 2.4f * t, 1.0f * a, 0.9f * a, 0.25f);
-		start_boom(-1, 36, 20, 3.2f * t, 0.6f * a, 0.7f * a, 0);
+		start_boom(KIND_EXPLOSION, -1, 52, 18, 2.4f * t, 1.0f * a, 0.9f * a, 0.25f);
+		start_boom(KIND_EXPLOSION, -1, 36, 20, 3.2f * t, 0.6f * a, 0.7f * a, 0);
 		dip_music(0.12f);
 		duck_hold = RATE * 3 / 2;
 		break;
 	case SYS_EV_DEATH:
-		start_boom(x, 70, 25, 1.0f * t, 0.9f * a, 0.6f * a, 0.1f);
+		start_boom(KIND_FX, x, 70, 25, 1.0f * t, 0.9f * a, 0.6f * a, 0.1f);
 		dip_music(0.35f);
 		break;
 	case SYS_EV_BLOOD:
-		start_boom(x, 110, 45, 0.3f * t, 0.4f * a, 0.2f * a, 0.05f);
+		start_boom(KIND_FX, x, 110, 45, 0.3f * t, 0.4f * a, 0.2f * a, 0.05f);
 		break;
 	case SYS_EV_HURT:
-		start_boom(x, 120, 55, 0.22f * t, 0.5f * a, 0.15f * a, 0.25f);
+		start_boom(KIND_FX, x, 120, 55, 0.22f * t, 0.5f * a, 0.15f * a, 0.25f);
 		break;
 	case SYS_EV_HIT:
 		if (now - last_hit > 35000)   // a stream of hits: one thud each 35 ms
 		{
 			last_hit = now;
 			if ((value & 255) == 25)   // flesh: a duller, deeper thud
-				start_boom(x, 120, 50, 0.12f * t, 0.34f * a, 0.12f * a, 0.08f);
+				start_boom(KIND_FX, x, 120, 50, 0.12f * t, 0.34f * a, 0.12f * a, 0.08f);
 			else                       // metal: a sharper clank
-				start_boom(x, 170, 70, 0.08f * t, 0.24f * a, 0.05f * a, 0.32f);
+				start_boom(KIND_FX, x, 170, 70, 0.08f * t, 0.24f * a, 0.05f * a, 0.32f);
 		}
 		break;
 	case SYS_EV_KILL:
-		if ((value & 255) == 25) start_boom(x, 95, 38, 0.4f * t, 0.6f * a, 0.4f * a, 0.1f);
-		else start_boom(x, 75, 30, 0.5f * t, 0.6f * a, 0.45f * a, 0.3f);
+		if ((value & 255) == 25) start_boom(KIND_FX, x, 95, 38, 0.4f * t, 0.6f * a, 0.4f * a, 0.1f);
+		else start_boom(KIND_EXPLOSION, x, 75, 30, 0.5f * t, 0.6f * a, 0.45f * a, 0.3f);
 		break;
 	case SYS_EV_FIRE:
 		if (now - last_fire > 45000)   // a kick under every shot
 		{
 			last_fire = now;
-			start_boom(x, 130, 45, 0.12f * t, 0.38f * a, 0.1f * a, 0.06f);
+			start_boom(KIND_GUN, x, 130, 45, 0.12f * t, 0.38f * a, 0.1f * a, 0.06f);
 		}
 		break;
 	}
@@ -470,8 +472,8 @@ static void mix_enhanced(short *out, int n, int volume)
 			b->rumble *= b->rumble_decay;
 			b->crack *= b->crack_decay;
 			if (b->amp < 0.001f && b->rumble < 0.001f) b->active = 0;
-			bl += s * b->left * level[KIND_FX];
-			br += s * b->right * level[KIND_FX];
+			bl += s * b->left * level[b->kind];
+			br += s * b->right * level[b->kind];
 		}
 		duck += (duck_target - duck) * (duck_target < duck ? 0.01f : 0.0004f);   // quick down, slow back
 		if (duck_hold > 0) duck_hold--;
