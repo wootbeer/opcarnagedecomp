@@ -19,6 +19,7 @@ Unreleased
 - The mega bomb's second shockwave starts a moment later but is faster, catching up with the first
 - Machines leave more debris, and big ones throw bigger bits farther, past their crater. The bits stay on the floor as scrap
 - Effects Intensity: Normal or Carnage (more of everything, recoil, a hit stop on big kills)
+- Gamepad: Select opens the settings, Start is Esc (the game's own menus) and can be remapped, Pause moved to the left stick click. Fixed the settings flickering open and shut when closed with the same button
 - Controls page: twin-stick aim with the right stick (8 or 16 directions), swap sticks, stick dead zone, mouse aim on PC. Remap Gamepad moved there
 - Effects: Scorch and blood, Shadows, Lighting (On or Dark), Hit flash, Gore and debris
 - Heavy impacts: a wet thud on flesh, a clank on metal, and a boom when an enemy dies

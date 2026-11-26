@@ -10,10 +10,10 @@ const int default_map[PAD_NREMAP] = {
 	ACT_FIRE, ACT_ESC, ACT_BOMB, ACT_WEAPON,   // A B X Y
 	ACT_WEAPON, ACT_WEAPON,                    // L1 R1
 	ACT_NONE, ACT_FIRE,                        // L2 R2
-	ACT_NONE, ACT_NONE,                        // L3 R3
-	ACT_PAUSE };                               // Select
+	ACT_PAUSE, ACT_NONE,                       // L3 R3
+	ACT_ESC };                                 // Start: Esc, the game's own menu key                               // Select
 
-static const char *map_names[PAD_NREMAP] = { "a", "b", "x", "y", "l1", "r1", "l2", "r2", "l3", "r3", "select" };
+static const char *map_names[PAD_NREMAP] = { "a", "b", "x", "y", "l1", "r1", "l2", "r2", "l3", "r3", "start" };
 
 void settings_defaults(void)
 {

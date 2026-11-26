@@ -42,7 +42,7 @@ static const char *const filter_names[] = { "Off", "LCD", "CRT", "CRT curved", "
 static const char *const bloom_names[] = { "Off", "Low", "Medium", "High", "Very high" };
 static const char *const color_names[] = { "Default", "Vivid", "Warm", "Cool", "Cinematic", "Muted", "By sector" };
 static const char *const action_names[] = { "None", "Fire", "Esc", "Bomb", "Weapon", "Pause" };
-static const char *const button_names[] = { "A", "B", "X", "Y", "L1", "R1", "L2", "R2", "L3", "R3", "Select" };
+static const char *const button_names[] = { "A", "B", "X", "Y", "L1", "R1", "L2", "R2", "L3", "R3", "Start" };
 static const char *const start_names[] = { "Menu" };
 static int dummy_start;
 
@@ -173,7 +173,7 @@ static void build(void)
 	{
 		for (int i = 0; i < PAD_NREMAP; i++)
 			choice(button_names[i], &settings.map[i], action_names, ACT_COUNT);
-		item *start = add("Start");
+		item *start = add("Select");
 		start->value = &dummy_start;
 		start->names = start_names;
 		start->count = 1;
@@ -327,7 +327,7 @@ void menu_pad(unsigned buttons, float lx, float ly)
 
 	if (pressed & PAD_BIT(PAD_A)) menu_key(MENU_OK);
 	if (pressed & PAD_BIT(PAD_B)) menu_key(MENU_BACK);
-	if (pressed & PAD_BIT(PAD_START)) menu_key(MENU_CLOSE);
+	if (pressed & PAD_BIT(PAD_SELECT)) menu_key(MENU_CLOSE);
 
 	static const int dirs[4][2] = { { PAD_UP, MENU_UP }, { PAD_DOWN, MENU_DOWN },
 		{ PAD_LEFT, MENU_LEFT }, { PAD_RIGHT, MENU_RIGHT } };

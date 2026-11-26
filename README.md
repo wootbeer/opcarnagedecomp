@@ -54,14 +54,15 @@ Gamepad:
 | B | Esc (and No) |
 | X | Bomb |
 | Y, Shoulders | Change weapon |
-| Back / Select | Pause |
-| Start | Settings |
+| Start | Esc (the game's menus) |
+| Back / Select | Settings |
+| Left stick click | Pause |
 
 The buttons can be changed in Controls, Remap Gamepad.
 
 Settings
 --------
-F10, Start on a gamepad, or MENU on the touch controls opens the settings. The game waits while they're open.
+F10, Select (Back) on a gamepad, or MENU on the touch controls opens the settings. The game waits while they're open.
 - Display: Default (4:3), Stretch or Integer (whole-number scaling)
 - Widescreen: Off, 16:9 or Full. In the rooms the playfield fills the screen and the status line (weapon, ammo, health, power-up) goes on top of it. Menus and other screens stay 4:3. Off by Default
 - Full screen (PC)

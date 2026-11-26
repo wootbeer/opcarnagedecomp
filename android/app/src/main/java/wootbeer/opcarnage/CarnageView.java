@@ -28,7 +28,7 @@ public class CarnageView extends SurfaceView implements SurfaceHolder.Callback,
 		InputManager.InputDeviceListener {
 	// Gamepad buttons, as PAD_* in src/sys/settings.h (one bit each)
 	private static final int PAD_A = 0, PAD_B = 1, PAD_X = 2, PAD_Y = 3, PAD_L1 = 4, PAD_R1 = 5,
-			PAD_L2 = 6, PAD_R2 = 7, PAD_L3 = 8, PAD_R3 = 9, PAD_SELECT = 10, PAD_START = 11,
+			PAD_L2 = 6, PAD_R2 = 7, PAD_L3 = 8, PAD_R3 = 9, PAD_START = 10, PAD_SELECT = 11,
 			PAD_UP = 12, PAD_DOWN = 13, PAD_LEFT = 14, PAD_RIGHT = 15;
 
 	private final CarnageActivity activity;

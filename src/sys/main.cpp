@@ -480,6 +480,7 @@ int main(int argc, char *argv[])
 		}
 
 		sys_pad p;
+		static unsigned last_buttons;
 		read_pad(&p);
 		if (menu_is_open())
 		{
@@ -488,13 +489,12 @@ int main(int argc, char *argv[])
 		}
 		else
 		{
-			static unsigned last_buttons;
-			if ((p.buttons & ~last_buttons) & PAD_BIT(PAD_START)) set_menu(1);
+			if ((p.buttons & ~last_buttons) & PAD_BIT(PAD_SELECT)) set_menu(1);
 			else if (p.buttons & ~last_buttons) sys_skip_press();
 			sys_pad_update(pad ? &p : NULL, 0);
 			menu_pad(0, 0, 0);
-			last_buttons = p.buttons;
 		}
+		last_buttons = p.buttons;   // also while the menu is open, so the button that closed it doesn't open it again
 		mouse_aim(w, h, mouse_scale);
 		if (menu_changed()) apply_settings();
 		if (menu_quit()) goto done;

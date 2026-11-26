@@ -355,7 +355,7 @@ static void renderthread(void)
 					menu_touch(touches[i].action, touches[i].x, touches[i].y);
 		typing_update(typed, &ntyped_here);
 
-		// the gamepad: Start opens the menu, which then takes the gamepad
+		// the gamepad: Select opens the menu, which then takes the gamepad
 		if (!havepad) memset(&pad, 0, sizeof pad);
 		if (menu_is_open())
 		{
@@ -364,7 +364,7 @@ static void renderthread(void)
 		}
 		else
 		{
-			if ((pad.buttons & ~last_buttons) & PAD_BIT(PAD_START)) menu_open();
+			if ((pad.buttons & ~last_buttons) & PAD_BIT(PAD_SELECT)) menu_open();
 			else if (pad.buttons & ~last_buttons) sys_skip_press();
 			for (int i = 0; i < nt; i++)
 				if (touches[i].action == 0 || touches[i].action == 5) sys_skip_press();
