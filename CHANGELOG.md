@@ -9,6 +9,7 @@ Unreleased
 - Picture settings: screen filters (LCD, CRT, CRT curved, Scanlines, Smooth), bloom, color looks including one for each sector, brightness
 - Accessibility: Reduce flashing and Reduce motion
 - Widescreen: the rooms fill a 16:9 or wider screen, with the status line on top
+- Effects Intensity: Normal or Brutal (more of everything, recoil, a hit stop on big kills)
 - Controls page: twin-stick aim with the right stick (8 or 16 directions), swap sticks, stick dead zone, mouse aim on PC. Remap Gamepad moved there
 - Effects: Scorch and blood, Shadows, Lighting (On or Dark), Hit flash, Gore and debris
 - Heavy impacts: a wet thud on flesh, a clank on metal, and a boom when an enemy dies

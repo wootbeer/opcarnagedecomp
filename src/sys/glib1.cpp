@@ -63,6 +63,7 @@ void flipscreen(void)
 {
 	memcpy(sys_vram, page1(), 64000);
 	memcpy(sys_vram_mask, page1_mask, 64000);  // PORT: layers
+	sys_frame_shown();  // PORT: Brutal's hit stop
 }
 
 // The inner loop shared by setsprite, videosprite and bkgsprite:

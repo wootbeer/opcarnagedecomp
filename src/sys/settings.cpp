@@ -32,6 +32,7 @@ void settings_defaults(void)
 	settings.fx_shake = settings.fx_damage = settings.rumble = 0;
 	settings.fx_decals = settings.fx_shadows = settings.fx_hitflash = settings.fx_gore = 0;
 	settings.fx_lighting = LIGHT_OFF;
+	settings.fx_intensity = INTENSITY_NORMAL;
 	settings.skip_waits = 1;
 	settings.screen_filter = FILTER_OFF;
 	settings.bloom = BLOOM_OFF;
@@ -97,6 +98,7 @@ void settings_load(void)
 		else if (!strcmp(key, "fx_lighting")) settings.fx_lighting = v;
 		else if (!strcmp(key, "aim_stick")) settings.aim_stick = v;
 		else if (!strcmp(key, "dead_zone")) settings.dead_zone = v;
+		else if (!strcmp(key, "fx_intensity")) settings.fx_intensity = v;
 		else if (!strcmp(key, "music_volume")) settings.music_volume = v;
 		else if (!strcmp(key, "fx_volume")) settings.fx_volume = v;
 		else if (!strcmp(key, "voice_volume")) settings.voice_volume = v;
@@ -127,6 +129,7 @@ void settings_load(void)
 	clamp(&settings.fx_lighting, 0, LIGHT_COUNT - 1);
 	clamp(&settings.aim_stick, 0, AIM_COUNT - 1);
 	clamp(&settings.dead_zone, 10, 60);
+	clamp(&settings.fx_intensity, 0, INTENSITY_COUNT - 1);
 	clamp(&settings.music_volume, 0, 100);
 	clamp(&settings.fx_volume, 0, 100);
 	clamp(&settings.voice_volume, 0, 100);
@@ -149,5 +152,6 @@ void settings_save(void)
 	fprintf(f, "music_volume=%d\nfx_volume=%d\nvoice_volume=%d\nfx_lighting=%d\naim_stick=%d\ndead_zone=%d\n",
 		settings.music_volume, settings.fx_volume, settings.voice_volume, settings.fx_lighting,
 		settings.aim_stick, settings.dead_zone);
+	fprintf(f, "fx_intensity=%d\n", settings.fx_intensity);
 	fclose(f);
 }

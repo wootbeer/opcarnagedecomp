@@ -19,6 +19,7 @@ enum
 enum { ACT_NONE, ACT_FIRE, ACT_ESC, ACT_BOMB, ACT_WEAPON, ACT_PAUSE, ACT_COUNT };
 
 enum { DISPLAY_DEFAULT, DISPLAY_STRETCH, DISPLAY_INTEGER, DISPLAY_COUNT };
+enum { INTENSITY_NORMAL, INTENSITY_BRUTAL, INTENSITY_COUNT };
 enum { AIM_OFF, AIM_FIRE, AIM_ONLY, AIM_COUNT };
 enum { LIGHT_OFF, LIGHT_ON, LIGHT_DARK, LIGHT_COUNT };
 enum { IMPACTS_OFF, IMPACTS_ON, IMPACTS_BRUTAL, IMPACTS_COUNT };
@@ -57,6 +58,7 @@ struct sys_settings_t
 	int fx_lighting;     // LIGHT_*: shots and explosions light up the room
 	int fx_hitflash;     // enemies flash white when hit
 	int fx_gore;         // blood and gibs from flesh enemies, sparks and debris from machines
+	int fx_intensity;    // INTENSITY_*: Brutal: more of everything, recoil, hit stop on big kills
 	int skip_waits;      // any key skips logos and screen waits
 	// Picture
 	int screen_filter;   // FILTER_*

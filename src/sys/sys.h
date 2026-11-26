@@ -48,6 +48,11 @@ void sys_draw_text(uint32_t *out, int pitch, int order);
 // 1 while the game wants letters typed (see sys_text_input in compat.h)
 extern volatile int sys_textinput;
 
+// Brutal: hold the game this many ms after the next frame is shown (a hit
+// stop); flipscreen does it
+extern volatile int sys_hitstop_ms;
+void sys_frame_shown(void);
+
 // 1 while the game shows its rooms (see sys_playfield in compat.h), for Widescreen
 extern volatile int sys_playfield_on;
 

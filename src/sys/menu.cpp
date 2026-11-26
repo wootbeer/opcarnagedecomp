@@ -30,6 +30,7 @@ static int nitems;
 
 static const char *const display_names[] = { "Default", "Stretch", "Integer" };
 static const char *const wide_names[] = { "Off", "16:9", "Full" };
+static const char *const intensity_names[] = { "Normal", "Brutal" };
 static const char *const aim_names[] = { "Off", "Aim and fire", "Aim" };
 static const char *const aimdir_names[] = { "8", "16" };
 static const char *const light_names[] = { "Off", "On", "Dark" };
@@ -140,6 +141,7 @@ static void build(void)
 	}
 	else if (page == PAGE_EFFECTS)
 	{
+		choice("Intensity", &settings.fx_intensity, intensity_names, INTENSITY_COUNT);
 		choice("Muzzle flash", &settings.fx_muzzle, onoff_names, 2);
 		choice("Sparks", &settings.fx_sparks, onoff_names, 2);
 		choice("Explosions", &settings.fx_explosions, onoff_names, 2);

@@ -15,6 +15,17 @@ volatile char sys_textscreen[25][80];
 volatile unsigned char sys_textattr[25][80];
 volatile int sys_hold;
 volatile int sys_playfield_on;
+volatile int sys_hitstop_ms;
+
+void sys_frame_shown(void)
+{
+	int ms = sys_hitstop_ms;
+	if (ms > 0)
+	{
+		sys_hitstop_ms = 0;
+		plat_delay((unsigned)ms);
+	}
+}
 
 void sys_playfield(int on)
 {
