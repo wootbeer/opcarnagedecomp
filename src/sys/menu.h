@@ -19,6 +19,8 @@ void menu_draw(int w, int h);
 
 // Read and clear: a setting changed / the player picked Quit
 int menu_changed(void);
+// Android: the refresh rates the screen offers, for the Screen rate setting
+void menu_set_refresh_rates(const int *hz, int n);
 int menu_quit(void);
 
 #endif

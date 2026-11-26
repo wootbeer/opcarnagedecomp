@@ -10,6 +10,7 @@ import android.os.Bundle;
 import android.os.Process;
 import android.provider.DocumentsContract;
 import android.util.TypedValue;
+import android.view.Display;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
@@ -62,6 +63,60 @@ public class CarnageActivity extends Activity {
 		setContentView(carnageView);
 		carnageView.requestFocus();
 		getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+	}
+
+	// ---- Screen rate ----
+
+	/** The refresh rates this screen can run at, at its current resolution, lowest first. */
+	int[] refreshRates() {
+		java.util.TreeSet<Integer> set = new java.util.TreeSet<>();
+		if (Build.VERSION.SDK_INT >= 23) {
+			Display d = getWindowManager().getDefaultDisplay();
+			Display.Mode cur = d.getMode();
+			for (Display.Mode m : d.getSupportedModes()) {
+				if (m.getPhysicalWidth() == cur.getPhysicalWidth() && m.getPhysicalHeight() == cur.getPhysicalHeight()) {
+					set.add(Math.round(m.getRefreshRate()));
+				}
+			}
+		}
+		int[] out = new int[set.size()];
+		int i = 0;
+		for (int hz : set) {
+			out[i++] = hz;
+		}
+		return out;
+	}
+
+	/** Called from native code: ask for the screen mode nearest hz at this resolution, or 0 to let the system pick. */
+	@SuppressWarnings("unused")
+	public void setRefreshRate(final int hz) {
+		if (Build.VERSION.SDK_INT < 23) {
+			return;
+		}
+		runOnUiThread(new Runnable() {
+			@Override
+			public void run() {
+				Display d = getWindowManager().getDefaultDisplay();
+				int id = 0;
+				if (hz > 0) {
+					Display.Mode cur = d.getMode();
+					float best = Float.MAX_VALUE;
+					for (Display.Mode m : d.getSupportedModes()) {
+						float off = Math.abs(m.getRefreshRate() - hz);
+						if (m.getPhysicalWidth() == cur.getPhysicalWidth()
+								&& m.getPhysicalHeight() == cur.getPhysicalHeight() && off < best) {
+							best = off;
+							id = m.getModeId();
+						}
+					}
+				}
+				WindowManager.LayoutParams lp = getWindow().getAttributes();
+				if (lp.preferredDisplayModeId != id) {
+					lp.preferredDisplayModeId = id;
+					getWindow().setAttributes(lp);
+				}
+			}
+		});
 	}
 
 	/** Called from native code when the player picks Exit to DOS or Quit. */

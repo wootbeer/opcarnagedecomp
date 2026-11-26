@@ -22,6 +22,7 @@ void settings_defaults(void)
 	settings.widescreen = WIDE_OFF;
 	settings.volume = 100;
 	settings.touch_mode = TOUCH_AUTO;
+	settings.refresh_hz = 0;
 	settings.touch_size = 100;
 	settings.touch_opacity = 100;
 	for (int i = 0; i < PAD_NREMAP; i++) settings.map[i] = default_map[i];
@@ -94,6 +95,7 @@ void settings_load(void)
 		else if (!strcmp(key, "widescreen")) settings.widescreen = v;
 		else if (!strcmp(key, "volume")) settings.volume = v;
 		else if (!strcmp(key, "touch_mode")) settings.touch_mode = v;
+		else if (!strcmp(key, "refresh_hz")) settings.refresh_hz = v;
 		else if (!strcmp(key, "touch_size")) settings.touch_size = v;
 		else if (!strcmp(key, "touch_opacity")) settings.touch_opacity = v;
 		else if (!strcmp(key, "screen_filter")) settings.screen_filter = v;
@@ -150,8 +152,8 @@ void settings_save(void)
 	if (!f) return;
 	fprintf(f, "display=%d\nfullscreen=%d\nwidescreen=%d\nvolume=%d\n",
 		settings.display, settings.fullscreen, settings.widescreen, settings.volume);
-	fprintf(f, "touch_mode=%d\ntouch_size=%d\ntouch_opacity=%d\n",
-		settings.touch_mode, settings.touch_size, settings.touch_opacity);
+	fprintf(f, "touch_mode=%d\ntouch_size=%d\ntouch_opacity=%d\nrefresh_hz=%d\n",
+		settings.touch_mode, settings.touch_size, settings.touch_opacity, settings.refresh_hz);
 	for (int i = 0; i < PAD_NREMAP; i++) fprintf(f, "map_%s=%d\n", map_names[i], settings.map[i]);
 	for (int i = 0; i < NFLAGS; i++) fprintf(f, "%s=%d\n", flags[i].name, *flags[i].value);
 	fprintf(f, "screen_filter=%d\nbloom=%d\ncolor=%d\nbrightness=%d\nreverb=%d\nimpacts=%d\n",

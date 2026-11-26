@@ -38,6 +38,22 @@ static const char *const impact_names[] = { "Off", "On", "Carnage" };
 static const char *const reverb_names[] = { "Off", "Low", "Medium", "High" };
 static const char *const onoff_names[] = { "Off", "On" };
 static const char *const touch_names[] = { "Auto", "Always", "Off" };
+
+// Screen rate (Android): Default, then the rates this screen can run at
+static int rates[8], nrates, rate_index;
+static char rate_text[8][16];
+static const char *rate_names[9] = { "Default" };
+
+void menu_set_refresh_rates(const int *hz, int n)
+{
+	nrates = n > 8 ? 8 : n;
+	for (int i = 0; i < nrates; i++)
+	{
+		rates[i] = hz[i];
+		snprintf(rate_text[i], sizeof rate_text[i], "%d Hz", hz[i]);
+		rate_names[i + 1] = rate_text[i];
+	}
+}
 static const char *const filter_names[] = { "Off", "LCD", "CRT", "CRT curved", "Scanlines", "Smooth (xBR)" };
 static const char *const bloom_names[] = { "Off", "Low", "Medium", "High", "Very high" };
 static const char *const color_names[] = { "Default", "Vivid", "Warm", "Cool", "Cinematic", "Muted", "By sector" };
@@ -93,6 +109,13 @@ static void build(void)
 		choice("Touch controls", &settings.touch_mode, touch_names, TOUCH_COUNT);
 		number("Touch size", &settings.touch_size, 50, 10, 16);
 		number("Touch opacity", &settings.touch_opacity, 25, 25, 8);
+		if (nrates > 1)
+		{
+			rate_index = 0;
+			for (int i = 0; i < nrates; i++)
+				if (rates[i] == settings.refresh_hz) rate_index = i + 1;
+			choice("Screen rate", &rate_index, rate_names, nrates + 1);
+		}
 #endif
 		action("Sound", DO_SOUND);
 		action("Picture", DO_PICTURE);
@@ -250,6 +273,7 @@ static void adjust(item *it, int by)
 		if (i < 0 || i >= it->count) return;   // numbers stop at the ends
 		*it->value = it->first + i * it->step;
 	}
+	if (it->value == &rate_index) settings.refresh_hz = rate_index ? rates[rate_index - 1] : 0;
 	changed = 1;
 	settings_save();
 }

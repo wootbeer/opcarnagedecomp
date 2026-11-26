@@ -39,6 +39,7 @@ struct sys_settings_t
 	int touch_mode;      // TOUCH_*, Android
 	int touch_size;      // percent
 	int touch_opacity;   // percent
+	int refresh_hz;      // Android: the screen's refresh rate to ask for, 0 Default (the system picks)
 	int map[PAD_NREMAP]; // ACT_* for each remappable button
 	// Controls
 	int aim_stick;       // AIM_*: the right stick aims (and fires)

@@ -32,6 +32,7 @@ static float density = 1;
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static int started;
 static volatile int app_paused;
+static volatile int refresh_reapply = 1;   // a new activity: ask for the Screen rate again
 
 // ---- state handed over from the Java threads (under lock) ------------------
 
@@ -283,6 +284,16 @@ static void show_keyboard(JNIEnv *env, int on)
 	env->DeleteLocalRef(c);
 }
 
+// Ask the activity for the Screen rate (0: let the system pick)
+static void set_refresh(JNIEnv *env, int hz)
+{
+	jclass c = env->GetObjectClass(activity);
+	jmethodID m = env->GetMethodID(c, "setRefreshRate", "(I)V");
+	if (m) env->CallVoidMethod(activity, m, (jint)hz);
+	if (env->ExceptionCheck()) env->ExceptionClear();
+	env->DeleteLocalRef(c);
+}
+
 // Rumble the gamepad, or the phone
 static void do_rumble(JNIEnv *env, float strength, int ms)
 {
@@ -407,6 +418,15 @@ static void renderthread(void)
 		}
 		last_buttons = pad.buttons;
 		if (menu_changed()) apply_touch_settings();
+		{
+			static int asked = -1;
+			if (env && (refresh_reapply || asked != settings.refresh_hz))
+			{
+				refresh_reapply = 0;
+				asked = settings.refresh_hz;
+				set_refresh(env, asked);
+			}
+		}
 		if (menu_quit() && env) call_void(env, activity, "gameFinished");
 
 		// the game waits while the menu is open or the app is in the background
@@ -494,6 +514,7 @@ JNIEXPORT void JNICALL Java_wootbeer_opcarnage_CarnageView_nativeStart(JNIEnv *e
 	view = env->NewGlobalRef(v);
 	density = dens;
 	touch_set_visible(!pad_connected);
+	refresh_reapply = 1;
 	pthread_mutex_unlock(&lock);
 	if (old) env->DeleteGlobalRef(old);
 	if (oldview) env->DeleteGlobalRef(oldview);
@@ -508,6 +529,16 @@ JNIEXPORT void JNICALL Java_wootbeer_opcarnage_CarnageView_nativeStart(JNIEnv *e
 	sys_timer_start();
 	plat_thread(renderthread, "display");
 	plat_thread(gamethread, "carnage");
+}
+
+JNIEXPORT void JNICALL Java_wootbeer_opcarnage_CarnageView_nativeRates(JNIEnv *env, jclass c, jintArray hz)
+{
+	if (started) return;   // the menu has them already
+	jint n = env->GetArrayLength(hz);
+	int rates[8];
+	if (n > 8) n = 8;
+	env->GetIntArrayRegion(hz, 0, n, (jint *)rates);
+	menu_set_refresh_rates(rates, n);
 }
 
 JNIEXPORT void JNICALL Java_wootbeer_opcarnage_CarnageView_nativeSurface(JNIEnv *env, jclass c,

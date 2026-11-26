@@ -80,6 +80,7 @@ F10, Select (Back) on a gamepad, or MENU on the touch controls opens the setting
 - Level select: Up and Down pick a level on the password screen, then Enter starts it. On by Default
 - Touch controls: Auto, Always or Off. Off leaves just the MENU button (Android)
 - Touch size and opacity (Android)
+- Screen rate (Android, on screens that can change): Default lets the phone pick, or pick one of the rates the screen has (60 Hz saves battery on 90 and 120 Hz phones)
 - Effects: muzzle flash, sparks, explosions (smoke, shockwave rings and glow), screen shake, damage flash and rumble. All off by Default
   - Intensity: Normal or Carnage. Carnage makes more particles and longer smoke, shakes and rumbles harder, kicks the picture back a little with every shot, and holds the game still for a moment when a big enemy dies. Off with Reduce motion where it moves the picture
   - Scorch and blood: explosions, blood and hits leave scorch marks, blood and dirt on the floor, under the sprites. They stay until you leave the room
