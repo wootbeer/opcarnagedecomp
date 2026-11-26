@@ -80,6 +80,7 @@ F10, Select (Back) on a gamepad, or MENU on the touch controls opens the setting
 - Level select: Up and Down pick a level on the password screen, then Enter starts it. On by Default
 - Touch controls: Auto, Always or Off. Off leaves just the MENU button (Android)
 - Touch size and opacity (Android)
+- About: the version and where the project lives
 - Share log (Android): sends the game's log, to help fix problems on your phone. Also on the app icon's long-press menu, and offered after a crash
 - Cheats: God mode, Unlimited ammo, Unlimited bombs, Always power weapons, Always triple, Always shield, Always killer. All off by Default. They can be on together
 - Screen rate (Android, on screens that can change): Default lets the phone pick, or pick one of the rates the screen has (60 Hz saves battery on 90 and 120 Hz phones)
@@ -108,6 +109,7 @@ F10, Select (Back) on a gamepad, or MENU on the touch controls opens the setting
   - Aim directions: 8 (Default) or 16
   - Swap sticks: move with the right stick, aim with the left
   - Stick dead zone
+  - Left and Right stick sensitivity: 50% to 200%, 100% by Default. Higher reacts to a smaller push
   - Mouse aim (PC): aim at the pointer, left button fires, right button drops a bomb. Off by Default
   - Remap Gamepad
 

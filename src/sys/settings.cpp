@@ -29,6 +29,7 @@ void settings_defaults(void)
 	settings.aim_stick = AIM_ONLY;   // the original has no right stick; this only adds it
 	settings.aim16 = settings.swap_sticks = settings.mouse_aim = 0;
 	settings.dead_zone = 35;
+	settings.left_sens = settings.right_sens = 100;
 	settings.fx_muzzle = settings.fx_sparks = settings.fx_explosions = 0;
 	settings.fx_shake = settings.fx_damage = settings.rumble = 0;
 	settings.fx_decals = settings.fx_shadows = settings.fx_hitflash = settings.fx_gore = settings.fx_crackle = 0;
@@ -112,6 +113,8 @@ void settings_load(void)
 		else if (!strcmp(key, "fx_lighting")) settings.fx_lighting = v;
 		else if (!strcmp(key, "aim_stick")) settings.aim_stick = v;
 		else if (!strcmp(key, "dead_zone")) settings.dead_zone = v;
+		else if (!strcmp(key, "left_sens")) settings.left_sens = v;
+		else if (!strcmp(key, "right_sens")) settings.right_sens = v;
 		else if (!strcmp(key, "fx_intensity")) settings.fx_intensity = v;
 		else if (!strcmp(key, "music_volume")) settings.music_volume = v;
 		else if (!strcmp(key, "fx_volume")) settings.fx_volume = v;
@@ -144,6 +147,8 @@ void settings_load(void)
 	clamp(&settings.fx_lighting, 0, LIGHT_COUNT - 1);
 	clamp(&settings.aim_stick, 0, AIM_COUNT - 1);
 	clamp(&settings.dead_zone, 10, 60);
+	clamp(&settings.left_sens, 50, 200);
+	clamp(&settings.right_sens, 50, 200);
 	clamp(&settings.fx_intensity, 0, INTENSITY_COUNT - 1);
 	clamp(&settings.music_volume, 0, 100);
 	clamp(&settings.fx_volume, 0, 100);
@@ -170,7 +175,7 @@ void settings_save(void)
 	fprintf(f, "music_volume=%d\nfx_volume=%d\nvoice_volume=%d\nfx_lighting=%d\naim_stick=%d\ndead_zone=%d\n",
 		settings.music_volume, settings.fx_volume, settings.voice_volume, settings.fx_lighting,
 		settings.aim_stick, settings.dead_zone);
-	fprintf(f, "fx_intensity=%d\n", settings.fx_intensity);
+	fprintf(f, "fx_intensity=%d\nleft_sens=%d\nright_sens=%d\n", settings.fx_intensity, settings.left_sens, settings.right_sens);
 	int ok = fflush(f) == 0 && !ferror(f);
 	fclose(f);
 	if (!ok) { remove(temp); return; }

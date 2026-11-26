@@ -6,10 +6,11 @@
 #include "plat.h"
 #include "sys.h"
 #include "settings.h"
+#include "version.h"
 #include <stdio.h>
 #include <math.h>
 
-enum { PAGE_MAIN, PAGE_REMAP, PAGE_EFFECTS, PAGE_PICTURE, PAGE_ACCESS, PAGE_SOUND, PAGE_CONTROLS, PAGE_MORE, PAGE_CHEATS };
+enum { PAGE_MAIN, PAGE_REMAP, PAGE_EFFECTS, PAGE_PICTURE, PAGE_ACCESS, PAGE_SOUND, PAGE_CONTROLS, PAGE_MORE, PAGE_CHEATS, PAGE_ABOUT };
 
 struct item
 {
@@ -19,9 +20,10 @@ struct item
 	int count, step, first;  // number choices: count values from first by step
 	int action;              // what an action row does
 	int disabled;
+	int text;                // a line of text (About), not a row to pick
 };
 
-enum { DO_RESUME = 1, DO_REMAP, DO_QUIT, DO_RESET, DO_BACK, DO_EFFECTS, DO_ALL_ON, DO_ALL_OFF, DO_PICTURE, DO_ACCESS, DO_SOUND, DO_CONTROLS, DO_MORE, DO_CHEATS, DO_SHARELOG };
+enum { DO_RESUME = 1, DO_REMAP, DO_QUIT, DO_RESET, DO_BACK, DO_EFFECTS, DO_ALL_ON, DO_ALL_OFF, DO_PICTURE, DO_ACCESS, DO_SOUND, DO_CONTROLS, DO_MORE, DO_CHEATS, DO_SHARELOG, DO_ABOUT };
 
 static int open_state, page, selected;
 static int changed, quit;
@@ -78,6 +80,12 @@ static void action(const char *label, int what)
 	add(label)->action = what;
 }
 
+static void text(const char *line)
+{
+	item *it = add(line);
+	it->text = it->disabled = 1;
+}
+
 static void choice(const char *label, int *value, const char *const *names, int count)
 {
 	item *it = add(label);
@@ -126,6 +134,7 @@ static void build(void)
 		action("Accessibility", DO_ACCESS);
 		action("Controls", DO_CONTROLS);
 		action("Cheats", DO_CHEATS);
+		action("About", DO_ABOUT);
 #ifdef __ANDROID__
 		action("Share log", DO_SHARELOG);
 #endif
@@ -166,6 +175,14 @@ static void build(void)
 		choice("Shell casings", &settings.fx_casings, onoff_names, 2);
 		action("Back", DO_BACK);
 	}
+	else if (page == PAGE_ABOUT)
+	{
+		text("Operation Carnage");
+		text("Version " CARNAGE_VERSION);
+		text("By wootbeer");
+		text("github.com/wootbeer/opcarnagedecomp");
+		action("Back", DO_BACK);
+	}
 	else if (page == PAGE_CHEATS)
 	{
 		choice("God mode", &settings.cheat[0], onoff_names, 2);
@@ -183,6 +200,8 @@ static void build(void)
 		choice("Aim directions", &settings.aim16, aimdir_names, 2);
 		choice("Swap sticks", &settings.swap_sticks, onoff_names, 2);
 		number("Stick dead zone", &settings.dead_zone, 10, 5, 11);
+		number("Left stick sensitivity", &settings.left_sens, 50, 10, 16);
+		number("Right stick sensitivity", &settings.right_sens, 50, 10, 16);
 #ifndef __ANDROID__
 		choice("Mouse aim", &settings.mouse_aim, onoff_names, 2);
 #endif
@@ -284,14 +303,15 @@ int menu_quit(void)
 static void set_page(int p)
 {
 	page = p;
-	selected = 0;
 	build();
+	for (selected = 0; selected < nitems - 1 && items[selected].disabled; selected++)
+		;   // the first row that can be picked
 }
 
 // Back a page, to the row that opened the one left
 static void go_back(void)
 {
-	static const int opened_by[] = { 0, DO_REMAP, DO_EFFECTS, DO_PICTURE, DO_ACCESS, DO_SOUND, DO_CONTROLS, DO_MORE, DO_CHEATS };
+	static const int opened_by[] = { 0, DO_REMAP, DO_EFFECTS, DO_PICTURE, DO_ACCESS, DO_SOUND, DO_CONTROLS, DO_MORE, DO_CHEATS, DO_ABOUT };
 	int from = page;
 	set_page(from == PAGE_REMAP ? PAGE_CONTROLS : from == PAGE_MORE ? PAGE_EFFECTS : PAGE_MAIN);
 	for (int i = 0; i < nitems; i++)
@@ -336,6 +356,7 @@ static void activate(item *it)
 	case DO_MORE: set_page(PAGE_MORE); break;
 	case DO_CHEATS: set_page(PAGE_CHEATS); break;
 	case DO_SHARELOG: share_log = 1; break;
+	case DO_ABOUT: set_page(PAGE_ABOUT); break;
 	case DO_ALL_ON:
 	case DO_ALL_OFF:
 		settings.fx_muzzle = settings.fx_sparks = settings.fx_explosions = settings.fx_shake =
@@ -440,7 +461,7 @@ static layout get_layout(int w, int h)
 		if (l.row_h >= 16 * l.scale * 1.15f || l.scale <= 1) break;
 		l.scale--;
 	}
-	float width = 34 * 8 * l.scale;
+	float width = 38 * 8 * l.scale;
 	if (width > w * 0.95f) width = w * 0.95f;
 	l.x0 = (w - width) / 2;
 	l.x1 = l.x0 + width;
@@ -465,7 +486,7 @@ void menu_draw(int w, int h)
 	draw2d_box((l.x0 + l.x1) / 2, (ptop + pbottom) / 2, (l.x1 - l.x0) / 2 + 8 * l.scale,
 		(pbottom - ptop) / 2, 8 * l.scale, 0.05f, 0.05f, 0.07f, 0.85f);
 	draw2d_text(page == PAGE_MAIN ? "SETTINGS" : page == PAGE_EFFECTS ? "EFFECTS" : page == PAGE_PICTURE ? "PICTURE"
-		: page == PAGE_ACCESS ? "ACCESSIBILITY" : page == PAGE_SOUND ? "SOUND" : page == PAGE_CONTROLS ? "CONTROLS" : page == PAGE_MORE ? "MORE EFFECTS" : page == PAGE_CHEATS ? "CHEATS" : "REMAP GAMEPAD", w / 2.0f, l.top - 1.3f * l.row_h,
+		: page == PAGE_ACCESS ? "ACCESSIBILITY" : page == PAGE_SOUND ? "SOUND" : page == PAGE_CONTROLS ? "CONTROLS" : page == PAGE_MORE ? "MORE EFFECTS" : page == PAGE_CHEATS ? "CHEATS" : page == PAGE_ABOUT ? "ABOUT" : "REMAP GAMEPAD", w / 2.0f, l.top - 1.3f * l.row_h,
 		l.scale + 1, 0, 1, 0.85f, 0.4f, 1);
 	float pad = 8 * l.scale;
 	for (int i = 0; i < nitems; i++)
@@ -474,7 +495,7 @@ void menu_draw(int w, int h)
 		float y = l.top + (i + 0.5f) * l.row_h;
 		if (i == selected)
 			draw2d_box((l.x0 + l.x1) / 2, y, (l.x1 - l.x0) / 2, l.row_h / 2 - 1, 4 * l.scale, 1, 1, 1, 0.18f);
-		float c = it->disabled ? 0.5f : 1;
+		float c = it->disabled && !it->text ? 0.5f : 1;
 		if (it->value)
 		{
 			char v[32], shown[48];

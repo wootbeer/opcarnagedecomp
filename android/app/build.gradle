@@ -17,9 +17,9 @@ android {
 		applicationId "wootbeer.opcarnage"
 		minSdkVersion 21
 		targetSdkVersion 31
-		// Bump versionCode on every release, versionName to match
-		versionCode 2
-		versionName "0.2.0"
+		// Bump versionCode on every release; versionName comes from src/sys/version.h
+		versionCode 3
+		versionName((file("../../src/sys/version.h").text =~ /CARNAGE_VERSION "([^"]+)"/)[0][1])
 		externalNativeBuild {
 			cmake {
 				arguments "-DANDROID_STL=c++_static"

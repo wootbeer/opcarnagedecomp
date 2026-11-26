@@ -86,8 +86,13 @@ void sys_pad_update(const sys_pad *pad, unsigned touch)
 	{
 		const float dead = settings.dead_zone / 100.0f;
 		unsigned b = pad->buttons;
-		float mx = pad->lx, my = pad->ly, ax = pad->rx, ay = pad->ry;
-		if (settings.swap_sticks) { mx = pad->rx; my = pad->ry; ax = pad->lx; ay = pad->ly; }
+		float ls = settings.left_sens / 100.0f, rs = settings.right_sens / 100.0f;
+		float mx = pad->lx * ls, my = pad->ly * ls, ax = pad->rx * rs, ay = pad->ry * rs;
+		if (settings.swap_sticks)   // the sliders follow the sticks, not what they do
+		{
+			mx = pad->rx * rs; my = pad->ry * rs;
+			ax = pad->lx * ls; ay = pad->ly * ls;
+		}
 		if (pad->lt > 0.5f) b |= PAD_BIT(PAD_L2);
 		if (pad->rt > 0.5f) b |= PAD_BIT(PAD_R2);
 		// a button held when the game changes state (pause, the abort question)

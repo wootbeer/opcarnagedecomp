@@ -8,6 +8,8 @@ Unreleased
 - More effects: Wall marks (bullet holes, scorch from fire, lighter scorch from plasma) and Shell casings. Off by Default
 - Widescreen: the weapon name and health bar get the same drop shadow as the rest of the status line
 - Lava glow colours the enemies a little less
+- Controls: Left and Right stick sensitivity
+- About page in the settings. Version 0.3.0 (Android reads its version from src/sys/version.h)
 - Fixed Wall marks and Shell casings leaving no marks unless Scorch and blood or Tread marks was on too
 - Settings: Back returns to the row you came from. The settings file is saved safely, so it can't be left half written
 - Android: Share log, in the settings, on the app icon's long-press menu, and offered after a crash. The log has the phone's model, its graphics driver, the settings, how fast the game runs and the game's messages
