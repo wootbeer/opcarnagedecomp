@@ -38,10 +38,17 @@ static const char *const impact_names[] = { "Off", "On", "Carnage" };
 static const char *const reverb_names[] = { "Off", "Low", "Medium", "High" };
 static const char *const onoff_names[] = { "Off", "On" };
 static const char *const touch_names[] = { "Auto", "Always", "Off" };
+static const char *const filter_names[] = { "Off", "LCD", "CRT", "CRT curved", "Scanlines", "Smooth (xBR)" };
+static const char *const bloom_names[] = { "Off", "Low", "Medium", "High", "Very high" };
+static const char *const color_names[] = { "Default", "Vivid", "Warm", "Cool", "Cinematic", "Muted", "By sector" };
+static const char *const action_names[] = { "None", "Fire", "Esc", "Bomb", "Weapon", "Pause" };
+static const char *const button_names[] = { "A", "B", "X", "Y", "L1", "R1", "L2", "R2", "L3", "R3", "Start" };
+static const char *const start_names[] = { "Menu" };
+static int dummy_start;
 
-// Screen rate (Android): Default, then the rates this screen can run at
 static int share_log;   // Share log picked (Android)
 
+// Screen rate (Android): Default, then the rates this screen can run at
 static int rates[8], nrates, rate_index;
 static char rate_text[8][16];
 static const char *rate_names[9] = { "Default" };
@@ -56,16 +63,10 @@ void menu_set_refresh_rates(const int *hz, int n)
 		rate_names[i + 1] = rate_text[i];
 	}
 }
-static const char *const filter_names[] = { "Off", "LCD", "CRT", "CRT curved", "Scanlines", "Smooth (xBR)" };
-static const char *const bloom_names[] = { "Off", "Low", "Medium", "High", "Very high" };
-static const char *const color_names[] = { "Default", "Vivid", "Warm", "Cool", "Cinematic", "Muted", "By sector" };
-static const char *const action_names[] = { "None", "Fire", "Esc", "Bomb", "Weapon", "Pause" };
-static const char *const button_names[] = { "A", "B", "X", "Y", "L1", "R1", "L2", "R2", "L3", "R3", "Start" };
-static const char *const start_names[] = { "Menu" };
-static int dummy_start;
 
 static item *add(const char *label)
 {
+	if (nitems == (int)(sizeof items / sizeof items[0])) nitems--;   // never past the end
 	item *it = &items[nitems++];
 	memset(it, 0, sizeof *it);
 	it->label = label;
@@ -163,7 +164,7 @@ static void build(void)
 		choice("Sparkles", &settings.fx_sparkles, onoff_names, 2);
 		choice("Wall marks", &settings.fx_wallmarks, onoff_names, 2);
 		choice("Shell casings", &settings.fx_casings, onoff_names, 2);
-		action("Back", DO_EFFECTS);
+		action("Back", DO_BACK);
 	}
 	else if (page == PAGE_CHEATS)
 	{
@@ -226,7 +227,7 @@ static void build(void)
 		start->count = 1;
 		start->disabled = 1;
 		action("Reset to Default", DO_RESET);
-		action("Back", DO_CONTROLS);
+		action("Back", DO_BACK);
 	}
 	(void)touch_names;
 }
@@ -287,6 +288,16 @@ static void set_page(int p)
 	build();
 }
 
+// Back a page, to the row that opened the one left
+static void go_back(void)
+{
+	static const int opened_by[] = { 0, DO_REMAP, DO_EFFECTS, DO_PICTURE, DO_ACCESS, DO_SOUND, DO_CONTROLS, DO_MORE, DO_CHEATS };
+	int from = page;
+	set_page(from == PAGE_REMAP ? PAGE_CONTROLS : from == PAGE_MORE ? PAGE_EFFECTS : PAGE_MAIN);
+	for (int i = 0; i < nitems; i++)
+		if (items[i].action == opened_by[from]) selected = i;
+}
+
 static void adjust(item *it, int by)
 {
 	if (!it->value || it->disabled) return;
@@ -316,7 +327,7 @@ static void activate(item *it)
 		changed = 1;
 		settings_save();
 		break;
-	case DO_BACK: set_page(PAGE_MAIN); break;
+	case DO_BACK: go_back(); break;
 	case DO_EFFECTS: set_page(PAGE_EFFECTS); break;
 	case DO_PICTURE: set_page(PAGE_PICTURE); break;
 	case DO_ACCESS: set_page(PAGE_ACCESS); break;
@@ -359,7 +370,7 @@ void menu_key(int key)
 	case MENU_RIGHT: adjust(&items[selected], 1); break;
 	case MENU_OK: activate(&items[selected]); break;
 	case MENU_BACK:
-		if (page != PAGE_MAIN) set_page(page == PAGE_REMAP ? PAGE_CONTROLS : page == PAGE_MORE ? PAGE_EFFECTS : PAGE_MAIN);
+		if (page != PAGE_MAIN) go_back();
 		else menu_close();
 		break;
 	case MENU_CLOSE: menu_close(); break;

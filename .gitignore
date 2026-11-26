@@ -21,6 +21,11 @@ OpCarna/
 decomp/tc
 decomp/bc
 
-# Test screenshots
+# Test output and the settings file
 shot-*.bmp
+shot-*.raw
+win-*.bmp
+*.raw
+opcarnage.ini
+opcarnage.ini.new
 release/

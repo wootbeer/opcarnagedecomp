@@ -1,30 +1,20 @@
 // render.cpp -- shows the emulated VGA screen with OpenGL, the same on PC
-// and Android. The 320x200 picture (or the 640x400 text screen) goes through
-// the Screen filter (Off is a sharp bilinear scale; LCD, CRT, Scanlines and
-// Smooth (xBR) as in the other ports), then Bloom and the Color settings, at
-// 4:3 (Default), stretched, or at whole-number multiples (Integer).
+// and Android.
 //
-// Widescreen (like gotandroid's minimal HUD): while the rooms are showing,
-// the playfield (rows 0-191) fills a wide screen and the status line (rows
-// 192-199) is drawn over its bottom edge in three parts: weapon and ammo on
-// the left, health in the middle, the power-up on the right.
+// Each frame: the 320x200 picture (or the 640x400 text screen) goes through
+// the Screen filter (Off is a sharp bilinear scale), then Bloom and Color, at
+// 4:3 (Default), stretched or whole multiples (Integer).
 //
-// Layers (the Effects page: Scorch and blood, Shadows, Lighting): in the
-// rooms the picture is first put together at 320x200 from the game's frame,
-// which pixels are sprites (sys_vram_mask), a kept layer of scorch, blood and
-// dirt (under the sprites only), the sprites' shadows, and this frame's
-// lights. The filters and bloom then work on that, as on the game's frame.
+// In the rooms, with any layer setting on, the picture is first put together
+// at 320x200 (compose): the game's frame and which pixels are sprites
+// (sys_vram_mask), a kept layer of marks on the floor and walls, shadows,
+// this frame's lights, ambient occlusion and heat shimmer.
 //
-// From Descent-GX, made for a 2D game (Picture page): Heat shimmer makes the
-// air ripple above lava and fire (anything strongly red); Ambient occlusion
-// shades the floor softly along the room's walls (the game's own wall
-// rectangles, blurred once per room) and under the sprites.
+// Widescreen: the playfield (rows 0-191) fills the screen and the status
+// line (rows 192-199) is drawn over its bottom edge in three parts.
 //
-// Bloom follows the snprecomp port: what glows is picked by colour (bright,
-// strongly coloured: lava, fire, energy), blurred at two sizes and added
-// around it, more at its edges than over it. Here only colours with red in
-// them glow (red, orange, yellow, magenta), since the game's walls are
-// strong teals and blues too.
+// Bloom (as in snprecomp) picks bright, strongly coloured pixels with red in
+// them (the walls are strong teals and blues too) and blurs them at two sizes.
 
 #include "gl_api.h"
 #include <math.h>
@@ -406,6 +396,10 @@ struct target { GLuint tex, fbo; int w, h; };
 static target bloom_level[2], bloom_temp[2];
 static target layer_decals, layer_lights, composed[2];   // composed: 320x200, and 320x192 for Widescreen
 static GLuint compose_program;
+static struct compose_uniforms
+{
+	GLint rows, use_decals, use_shadows, use_lights, ambient, use_ao, shimmer, main_light, use_glow, use_relief;
+} cu;
 static int decals_clear;
 static GLuint tex_occlusion;   // Ambient occlusion: the walls' soft shade, 320x200
 static unsigned occlusion_hash = 1;
@@ -459,6 +453,26 @@ void render_setup(void)
 	composed[0] = make_target(320, 200);
 	composed[1] = make_target(320, 192);
 	compose_program = link(compose_src);
+	if (compose_program)
+	{
+		GLuint p = compose_program;
+		glUseProgram(p);
+		glUniform1i(glGetUniformLocation(p, "Game"), 0);
+		glUniform1i(glGetUniformLocation(p, "Decals"), 1);
+		glUniform1i(glGetUniformLocation(p, "Lights"), 2);
+		glUniform1i(glGetUniformLocation(p, "Occlusion"), 3);
+		glUniform1i(glGetUniformLocation(p, "Glow"), 4);
+		cu.rows = glGetUniformLocation(p, "Rows");
+		cu.use_decals = glGetUniformLocation(p, "UseDecals");
+		cu.use_shadows = glGetUniformLocation(p, "UseShadows");
+		cu.use_lights = glGetUniformLocation(p, "UseLights");
+		cu.ambient = glGetUniformLocation(p, "Ambient");
+		cu.use_ao = glGetUniformLocation(p, "UseAO");
+		cu.shimmer = glGetUniformLocation(p, "Shimmer");
+		cu.main_light = glGetUniformLocation(p, "MainLight");
+		cu.use_glow = glGetUniformLocation(p, "UseGlow");
+		cu.use_relief = glGetUniformLocation(p, "UseRelief");
+	}
 	decals_clear = 1;
 	tex_occlusion = make_texture(320, 200);
 	occlusion_hash = 1;   // remake it
@@ -468,6 +482,9 @@ void render_setup(void)
 	be_source = glGetUniformLocation(bloom_extract, "SourceSize");
 	be_step = glGetUniformLocation(bloom_extract, "Step");
 	bb_step = glGetUniformLocation(bloom_blur, "Step");
+	GLuint samplers[] = { bloom_extract, bloom_copy, bloom_blur, hud_program };   // all read unit 0
+	for (GLuint prog : samplers)
+		if (prog) { glUseProgram(prog); glUniform1i(glGetUniformLocation(prog, "Texture"), 0); }
 	draw2d_setup();
 #ifndef __ANDROID__
 	if (getenv("CARNAGE_DUMP_SHADERS"))   // checking: every filter, not just the one in use
@@ -489,7 +506,6 @@ static void pass(GLuint program, const target &to, GLuint from)
 	glBindFramebuffer(GL_FRAMEBUFFER, to.fbo);
 	glViewport(0, 0, to.w, to.h);
 	glUseProgram(program);
-	glUniform1i(glGetUniformLocation(program, "Texture"), 0);
 	glActiveTexture(GL_TEXTURE0);
 	glBindTexture(GL_TEXTURE_2D, from);
 	draw_quad();
@@ -604,10 +620,16 @@ void render_rect(int w, int h, int *x, int *y, int *vw, int *vh)
 
 // ---- Layers ------------------------------------------------------------------------
 
+// marks kept on the floor and walls: scorch and blood, treads, wall marks, casings
+static int decals_on(void)
+{
+	return settings.fx_decals || settings.fx_treads || settings.fx_wallmarks || settings.fx_casings;
+}
+
 static int layers_on(void)
 {
 	return compose_program && sys_videomode == 0x13 && sys_playfield_on
-		&& (settings.fx_decals || settings.fx_shadows || settings.fx_lighting || settings.fx_hitflash
+		&& (decals_on() || settings.fx_shadows || settings.fx_lighting || settings.fx_hitflash
 			|| settings.shimmer || settings.ao || settings.fx_treads
 			|| settings.fx_dynshadows || settings.fx_roomglow || settings.fx_relief);
 }
@@ -681,7 +703,7 @@ static GLuint compose(int wide)
 {
 	// scorch, blood and dirt: kept, added to as they happen
 	glBindFramebuffer(GL_FRAMEBUFFER, layer_decals.fbo);
-	if (effects_room_changed() || decals_clear || (!settings.fx_decals && !settings.fx_treads))
+	if (effects_room_changed() || decals_clear || !decals_on())
 	{
 		glViewport(0, 0, 320, 200);
 		glClearColor(0, 0, 0, 0);
@@ -712,31 +734,24 @@ static GLuint compose(int wide)
 	glBindFramebuffer(GL_FRAMEBUFFER, to.fbo);
 	glViewport(0, 0, to.w, to.h);
 	glDisable(GL_BLEND);
-	GLuint p = compose_program;
-	glUseProgram(p);
-	glUniform1i(glGetUniformLocation(p, "Game"), 0);
-	glUniform1i(glGetUniformLocation(p, "Decals"), 1);
-	glUniform1i(glGetUniformLocation(p, "Lights"), 2);
-	glUniform1f(glGetUniformLocation(p, "Rows"), wide ? 0.96f : 1.0f);
-	glUniform1f(glGetUniformLocation(p, "UseDecals"), settings.fx_decals || settings.fx_treads ? 1.0f : 0.0f);
-	glUniform1f(glGetUniformLocation(p, "UseShadows"), settings.fx_shadows ? 1.0f : 0.0f);
-	glUniform1f(glGetUniformLocation(p, "UseLights"), settings.fx_lighting ? 1.0f : 0.0f);
-	glUniform1f(glGetUniformLocation(p, "Ambient"), settings.fx_lighting == LIGHT_DARK ? 0.72f : 1.0f);
-	glUniform1i(glGetUniformLocation(p, "Occlusion"), 3);
-	glUniform1f(glGetUniformLocation(p, "UseAO"), settings.ao ? 1.0f : 0.0f);
-	glUniform1f(glGetUniformLocation(p, "Shimmer"),
-		settings.shimmer ? 0.001f + (float)fmod(effects_clock(), 6.283185307) : 0.0f);   // one turn: mediump GPUs (Mali) lose big numbers
+	glUseProgram(compose_program);
+	const compose_uniforms &u = cu;
+	glUniform1f(u.rows, wide ? 0.96f : 1.0f);
+	glUniform1f(u.use_decals, decals_on() ? 1.0f : 0.0f);
+	glUniform1f(u.use_shadows, settings.fx_shadows ? 1.0f : 0.0f);
+	glUniform1f(u.use_lights, settings.fx_lighting ? 1.0f : 0.0f);
+	glUniform1f(u.ambient, settings.fx_lighting == LIGHT_DARK ? 0.72f : 1.0f);
+	glUniform1f(u.use_ao, settings.ao ? 1.0f : 0.0f);
+	// the clock wrapped to one turn: mediump GPUs (Mali) lose big numbers
+	glUniform1f(u.shimmer, settings.shimmer ? 0.001f + (float)fmod(effects_clock(), 6.283185307) : 0.0f);
 	if (settings.ao) update_occlusion();
-	{
-		float lx = 0, ly = 0, strength = settings.fx_dynshadows && !settings.reduce_flash ? effects_main_light(&lx, &ly) : 0;
-		glUniform3f(glGetUniformLocation(p, "MainLight"), lx, ly, strength);
-		float flicker = 0.9f + 0.06f * sinf((float)effects_clock() * 7.3f) + 0.04f * sinf((float)effects_clock() * 17.1f);
-		glUniform1f(glGetUniformLocation(p, "UseGlow"), settings.fx_roomglow && glow_ready ? 0.9f * flicker : 0.0f);
-		glUniform1i(glGetUniformLocation(p, "Glow"), 4);
-		glUniform1f(glGetUniformLocation(p, "UseRelief"), settings.fx_relief ? 1.0f : 0.0f);
-		glActiveTexture(GL_TEXTURE4);
-		glBindTexture(GL_TEXTURE_2D, bloom_level[1].tex);
-	}
+	float lx = 0, ly = 0, strength = settings.fx_dynshadows && !settings.reduce_flash ? effects_main_light(&lx, &ly) : 0;
+	glUniform3f(u.main_light, lx, ly, strength);
+	float flicker = 0.9f + 0.06f * sinf((float)effects_clock() * 7.3f) + 0.04f * sinf((float)effects_clock() * 17.1f);
+	glUniform1f(u.use_glow, settings.fx_roomglow && glow_ready ? 0.9f * flicker : 0.0f);
+	glUniform1f(u.use_relief, settings.fx_relief ? 1.0f : 0.0f);
+	glActiveTexture(GL_TEXTURE4);
+	glBindTexture(GL_TEXTURE_2D, bloom_level[1].tex);
 	glActiveTexture(GL_TEXTURE3);
 	glBindTexture(GL_TEXTURE_2D, tex_occlusion);
 	glActiveTexture(GL_TEXTURE1);
@@ -779,7 +794,6 @@ static void draw_hud(int w, int h, int x, int vw)
 		{ 250, 320, 1 },   // power-up
 	};
 	glUseProgram(hud_program);
-	glUniform1i(glGetUniformLocation(hud_program, "Texture"), 0);
 	glEnable(GL_BLEND);
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 	for (int pass = 0; pass < 2; pass++)

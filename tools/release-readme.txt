@@ -18,17 +18,27 @@ Controls
 Default keys are the same as the original.
 Arrows move, Ctrl fires, Shift changes weapon, Space drops a bomb.
 Esc quits, P pauses, F1 is help.
-F11 or Alt+Enter toggles full screen.
+F10 opens the settings. F11 or Alt+Enter toggles full screen.
 
 Gamepad:
 Left stick / D-pad   Move, menus
-Right stick          Fire direction (Advanced control in Options)
-A, Right trigger     Fire (A is also Enter and Yes)
-B                    Esc (and No)
+Right stick          Aim (see Controls in the settings)
+A, Right trigger     Fire
+B                    Esc
 X                    Bomb
 Y, Shoulders         Change weapon
-Start                Enter
-Back                 Pause
+Start                Esc (back to the title)
+Back / Select        Settings
+Left stick click     Pause
+
+In the game's menus A and Start confirm and B goes back.
+The buttons can be changed in the settings: Controls, Remap Gamepad.
+
+Settings
+--------
+F10 or Select opens the settings: display, widescreen, screen filters,
+effects, sound, controls, level select and cheats. The effects are off
+by Default. See the full list on the GitHub page.
 
 Steam Deck
 ----------

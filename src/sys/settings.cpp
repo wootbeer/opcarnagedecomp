@@ -54,17 +54,21 @@ void settings_defaults(void)
 
 // on/off settings saved by name
 static struct { const char *name; int *value; } flags[] = {
-	{ "fx_muzzle", &settings.fx_muzzle }, { "fx_sparks", &settings.fx_sparks },
-	{ "fx_explosions", &settings.fx_explosions }, { "fx_shake", &settings.fx_shake },
-	{ "fx_damage", &settings.fx_damage }, { "rumble", &settings.rumble },
-	{ "skip", &settings.skip_waits }, { "level_select", &settings.level_select }, { "cheat_god", &settings.cheat[0] }, { "cheat_ammo", &settings.cheat[1] }, { "cheat_bombs", &settings.cheat[2] }, { "cheat_power", &settings.cheat[3] }, { "cheat_triple", &settings.cheat[4] }, { "cheat_shield", &settings.cheat[5] }, { "cheat_killer", &settings.cheat[6] }, { "reduce_flash", &settings.reduce_flash },
-	{ "reduce_motion", &settings.reduce_motion }, { "more_voices", &settings.more_voices },
+	{ "fx_muzzle", &settings.fx_muzzle }, { "fx_sparks", &settings.fx_sparks }, { "fx_explosions", &settings.fx_explosions },
+	{ "fx_shake", &settings.fx_shake }, { "fx_damage", &settings.fx_damage }, { "rumble", &settings.rumble },
+	{ "skip", &settings.skip_waits }, { "level_select", &settings.level_select }, { "cheat_god", &settings.cheat[0] },
+	{ "cheat_ammo", &settings.cheat[1] }, { "cheat_bombs", &settings.cheat[2] }, { "cheat_power", &settings.cheat[3] },
+	{ "cheat_triple", &settings.cheat[4] }, { "cheat_shield", &settings.cheat[5] }, { "cheat_killer", &settings.cheat[6] },
+	{ "reduce_flash", &settings.reduce_flash }, { "reduce_motion", &settings.reduce_motion }, { "more_voices", &settings.more_voices },
 	{ "stereo", &settings.stereo }, { "bass", &settings.bass }, { "variety", &settings.variety },
-	{ "fx_decals", &settings.fx_decals }, { "fx_shadows", &settings.fx_shadows },
-	{ "fx_hitflash", &settings.fx_hitflash }, { "fx_gore", &settings.fx_gore },
-	{ "fx_dynshadows", &settings.fx_dynshadows }, { "fx_roomglow", &settings.fx_roomglow }, { "fx_relief", &settings.fx_relief },
-	{ "fx_crackle", &settings.fx_crackle }, { "fx_scores", &settings.fx_scores }, { "fx_treads", &settings.fx_treads },
-	{ "fx_lava", &settings.fx_lava }, { "fx_sparkles", &settings.fx_sparkles }, { "fx_wallmarks", &settings.fx_wallmarks }, { "fx_casings", &settings.fx_casings }, { "shimmer", &settings.shimmer }, { "ao", &settings.ao }, { "aim16", &settings.aim16 }, { "swap_sticks", &settings.swap_sticks }, { "mouse_aim", &settings.mouse_aim } };
+	{ "fx_decals", &settings.fx_decals }, { "fx_shadows", &settings.fx_shadows }, { "fx_hitflash", &settings.fx_hitflash },
+	{ "fx_gore", &settings.fx_gore }, { "fx_dynshadows", &settings.fx_dynshadows }, { "fx_roomglow", &settings.fx_roomglow },
+	{ "fx_relief", &settings.fx_relief }, { "fx_crackle", &settings.fx_crackle }, { "fx_scores", &settings.fx_scores },
+	{ "fx_treads", &settings.fx_treads }, { "fx_lava", &settings.fx_lava }, { "fx_sparkles", &settings.fx_sparkles },
+	{ "fx_wallmarks", &settings.fx_wallmarks }, { "fx_casings", &settings.fx_casings }, { "shimmer", &settings.shimmer },
+	{ "ao", &settings.ao }, { "aim16", &settings.aim16 }, { "swap_sticks", &settings.swap_sticks },
+	{ "mouse_aim", &settings.mouse_aim }
+};
 #define NFLAGS (int)(sizeof flags / sizeof flags[0])
 
 static void path(char *out, size_t size)
@@ -129,6 +133,7 @@ void settings_load(void)
 	clamp(&settings.touch_mode, 0, TOUCH_COUNT - 1);
 	clamp(&settings.touch_size, 25, 300);
 	clamp(&settings.touch_opacity, 0, 400);
+	clamp(&settings.refresh_hz, 0, 1000);
 	for (int i = 0; i < PAD_NREMAP; i++) clamp(&settings.map[i], 0, ACT_COUNT - 1);
 	clamp(&settings.screen_filter, 0, FILTER_COUNT - 1);
 	clamp(&settings.bloom, 0, BLOOM_COUNT - 1);
@@ -149,7 +154,10 @@ void settings_save(void)
 {
 	char name[1100];
 	path(name, sizeof name);
-	FILE *f = fopen(name, "w");
+	// written to a new file first: a phone can stop the app mid-write
+	char temp[1110];
+	snprintf(temp, sizeof temp, "%s.new", name);
+	FILE *f = fopen(temp, "w");
 	if (!f) return;
 	fprintf(f, "display=%d\nfullscreen=%d\nwidescreen=%d\nvolume=%d\n",
 		settings.display, settings.fullscreen, settings.widescreen, settings.volume);
@@ -163,5 +171,11 @@ void settings_save(void)
 		settings.music_volume, settings.fx_volume, settings.voice_volume, settings.fx_lighting,
 		settings.aim_stick, settings.dead_zone);
 	fprintf(f, "fx_intensity=%d\n", settings.fx_intensity);
+	int ok = fflush(f) == 0 && !ferror(f);
 	fclose(f);
+	if (!ok) { remove(temp); return; }
+#ifdef _WIN32
+	remove(name);   // rename doesn't replace on Windows
+#endif
+	rename(temp, name);
 }

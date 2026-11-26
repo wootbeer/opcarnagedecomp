@@ -37,16 +37,12 @@ void sys_event(int type, int x, int y, int value)
 
 // ---- particles ----
 
+// Most are drawn as the game's own pixels. P_LIGHT is for Lighting only, not
+// drawn. P_MIST: a faint fine spray (blood, dust); P_EMBER: glowing specks;
+// P_BUBBLE: a lava bubble; P_TWINKLE: a little sparkle. Gibs, debris and
+// casings leave a mark where they land.
 enum { P_GLOW, P_SPARK, P_SMOKE, P_RING, P_BLOOD, P_LIGHT, P_GIB, P_DEBRIS, P_MIST, P_EMBER,
 	P_BUBBLE, P_TWINKLE, P_CASING };
-// P_CASING: a spent shell flying out of the cannon, tumbling, landing as a decal
-// P_BUBBLE: a lava bubble growing and popping into embers; P_TWINKLE: a
-// little four-pointed sparkle
-// Blood, gibs, debris, sparks, mist and embers are drawn as the game's own
-// pixels. P_MIST: a faint fine spray (blood, dust); P_EMBER: faint glowing
-// specks.
-// P_LIGHT: for Lighting only, not drawn. P_GIB and P_DEBRIS leave blood or
-// dirt where they land.
 
 struct particle
 {
@@ -61,12 +57,10 @@ struct particle
 static particle parts[MAXPARTS];
 static int nparts;
 
-// Layers: scorch, blood and dirt waiting to be drawn into the kept layer
+// Marks waiting to be drawn into the kept layer. D_SCRAP: a bit of metal, size
+// in pixels. D_TREAD: a tank's tracks, size its width, (dx, dy) the way it's
+// going. D_STEP: a footprint. D_HOLE, D_BURN: on a wall (D_BURN: dx how dark).
 enum { D_SCORCH, D_BLOOD, D_DIRT, D_SCRAP, D_TREAD, D_STEP, D_HOLE, D_BURN, D_CASING, D_CRATER };
-// D_HOLE: a bullet hole in a wall. D_BURN: a scorch on a wall, dx how dark.
-// D_CASING: a spent shell on the floor.
-// D_SCRAP: a bit of metal, size in pixels. D_TREAD: a tank's tracks, size its
-// width, (dx, dy) the way it's going. D_STEP: a walker's footprint.
 struct decal { int kind; float x, y, size, dx, dy; };
 static decal decals[160];
 static int ndecals, room_changed;

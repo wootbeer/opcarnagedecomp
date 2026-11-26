@@ -66,13 +66,14 @@ int sys_shot_dir(int shootrotation)
 //
 // left stick / d-pad  -> movement keys (and the arrow keys the menus use)
 // right stick         -> aim, and fire (Controls: Right stick, Swap sticks)
-// and each remappable button does one of these (Remap Gamepad in the menu):
-//   Fire    fire, Enter, Y (yes in the Y/N questions)
-//   Esc     Esc, N (no)
+// and in the rooms each remappable button does one of these (Remap Gamepad):
+//   Fire    fire, Enter, Y
+//   Esc     Esc
 //   Bomb    Space
 //   Weapon  Shift (next weapon)
 //   Pause   P
-// The triggers count as the L2 and R2 buttons.
+// The triggers count as the L2 and R2 buttons. The game's menus, its pause
+// screen and its quit question have fixed buttons (below).
 
 static unsigned char padheld[256];
 
