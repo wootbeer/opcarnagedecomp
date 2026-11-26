@@ -10,6 +10,7 @@ Unreleased
 - Accessibility: Reduce flashing and Reduce motion
 - Widescreen: the rooms fill a 16:9 or wider screen, with the status line on top
 - Electric crackle on plasma shots and the health bar
+- Machines leave more debris, and big ones throw bigger bits farther, past their crater. The bits stay on the floor as scrap
 - Effects Intensity: Normal or Carnage (more of everything, recoil, a hit stop on big kills)
 - Controls page: twin-stick aim with the right stick (8 or 16 directions), swap sticks, stick dead zone, mouse aim on PC. Remap Gamepad moved there
 - Effects: Scorch and blood, Shadows, Lighting (On or Dark), Hit flash, Gore and debris

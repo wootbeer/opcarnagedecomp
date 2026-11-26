@@ -58,14 +58,14 @@ static particle parts[MAXPARTS];
 static int nparts;
 
 // Layers: scorch, blood and dirt waiting to be drawn into the kept layer
-enum { D_SCORCH, D_BLOOD, D_DIRT };
+enum { D_SCORCH, D_BLOOD, D_DIRT, D_SCRAP };   // D_SCRAP: a bit of metal, size in pixels
 struct decal { int kind; float x, y, size; };
-static decal decals[64];
+static decal decals[160];
 static int ndecals, room_changed;
 
 static void add_decal(int kind, float x, float y, float size)
 {
-	if (!settings.fx_decals || ndecals >= 64) return;
+	if (!settings.fx_decals || ndecals >= 160) return;
 	decals[ndecals++] = { kind, x, y, size };
 }
 
@@ -165,8 +165,9 @@ static void spurt(float x, float y, float dx, float dy, int n, float speed)
 	}
 }
 
-// Chunks: flesh (gibs) or metal (debris), flying out and landing
-static void chunks(int kind, float x, float y, int n, float speed)
+// Chunks: flesh (gibs) or metal (debris), flying out and landing.
+// bigger: added to their size in pixels (big machines throw big bits)
+static void chunks(int kind, float x, float y, int n, float speed, float bigger = 0)
 {
 	n = more(n);
 	for (int i = 0; i < n; i++)
@@ -176,9 +177,9 @@ static void chunks(int kind, float x, float y, int n, float speed)
 		float angle = frand(0, 6.2832f), v = frand(speed * 0.4f, speed);
 		p->vx = cosf(angle) * v;
 		p->vy = sinf(angle) * v;
-		p->size = frand(0.9f, 1.8f);
+		p->size = frand(0.9f, 1.8f) + frand(0, bigger);
 		if (kind == P_GIB) { p->r = frand(0.4f, 0.6f); p->g = frand(0.02f, 0.12f); p->b = frand(0.02f, 0.1f); }
-		else { float c = frand(0.3f, 0.6f); p->r = c; p->g = c; p->b = c * 1.1f; }
+		else { float c = frand(0.25f, 0.45f); p->r = c; p->g = c; p->b = c * 1.1f; }
 		p->a = 1;
 	}
 }
@@ -285,7 +286,7 @@ static void handle(const event &e)
 			else
 			{
 				sparks(x, y, 7, 150, 0.3f);
-				chunks(P_DEBRIS, x, y, 2, 50);
+				chunks(P_DEBRIS, x, y, 3, 55);
 				mist(P_EMBER, x, y, 6, 70, 1, 0.65f, 0.25f);
 				mist(P_MIST, x, y, 6, 35, 0.45f, 0.43f, 0.4f);
 				glow(x, y, 4, 0.05f, 1, 0.95f, 0.75f, 0.7f);
@@ -321,7 +322,8 @@ static void handle(const event &e)
 				sparks(x, y, (int)(18 * big), 170, 0.5f);
 				mist(P_EMBER, x, y, (int)(24 * big), 90, 1, 0.6f, 0.2f);
 				mist(P_MIST, x, y, (int)(20 * big), 45, 0.4f, 0.38f, 0.36f);
-				chunks(P_DEBRIS, x, y, (int)(9 * big), 90);
+				// the bits fly past the crater big machines leave, and are bigger
+				chunks(P_DEBRIS, x, y, (int)(14 * big + w / 3), 5.5f * (w + 12), w / 12);
 				glow(x, y, 10 * big, 0.12f, 1, 0.85f, 0.5f, 0.8f);
 				smoke(x, y, (int)(4 * big), 14 * big);
 			}
@@ -442,7 +444,7 @@ void effects_update(float dt)
 		{
 			// gibs and debris leave a mark where they land
 			if (p->kind == P_GIB) add_decal(D_BLOOD, p->x, p->y, 0.35f);
-			else if (p->kind == P_DEBRIS) add_decal(D_DIRT, p->x, p->y, 2);
+			else if (p->kind == P_DEBRIS) add_decal(D_SCRAP, p->x, p->y, p->size);
 			continue;
 		}
 		p->x += p->vx * dt;
@@ -548,7 +550,7 @@ void effects_draw(int x, int y, int vw, int vh, int w, int h)
 			case P_DEBRIS:   // a bit of metal with a glint
 				if (pass == 0)
 				{
-					int n = p->size > 1.4f ? 2 : 1;
+					int n = p->size < 1.4f ? 1 : p->size > 4 ? 4 : (int)p->size;
 					pixel(p->x, p->y, n, p->r * 0.7f, p->g * 0.7f, p->b * 0.7f, 1);
 					pixel(p->x, p->y, 1, p->r * 1.4f, p->g * 1.4f, p->b * 1.4f, 1);
 				}
@@ -668,6 +670,22 @@ static void dirt(float x, float y)
 	}
 }
 
+// A bit of metal left on the floor: grey, lit on top, dark underneath
+static void scrap(float x, float y, float size)
+{
+	int n = size < 1.4f ? 1 : size > 4 ? 4 : (int)size;
+	// dark metal so it shows on the grey floors, a bright edge, a shadow
+	float c = frand(0.1f, 0.2f), rust = frand(0, 1) < 0.3f ? 1.5f : 1;
+	for (int j = 0; j < n; j++)
+		for (int i = 0; i < n; i++)
+			if (n < 3 || frand(0, 1) < 0.85f)   // big ones ragged
+				dpx(x + i, y + j, c * rust, c, c * (rust > 1 ? 0.8f : 1.1f), 0.95f);
+	dpx(x, y, 0.62f, 0.62f, 0.66f, 0.9f);
+	if (n > 2) dpx(x + 1, y, 0.5f, 0.5f, 0.54f, 0.8f);
+	for (int i = 0; i < n; i++) dpx(x + i + 1, y + n, 0.03f, 0.03f, 0.03f, 0.45f);
+	dirt(x, y);
+}
+
 void effects_draw_decals(void)
 {
 	for (int i = 0; i < ndecals; i++)
@@ -675,6 +693,7 @@ void effects_draw_decals(void)
 		const decal *d = &decals[i];
 		if (d->kind == D_SCORCH) scorch(d->x, d->y, d->size);
 		else if (d->kind == D_BLOOD) blood(d->x, d->y, d->size);
+		else if (d->kind == D_SCRAP) scrap(d->x, d->y, d->size);
 		else dirt(d->x, d->y);
 	}
 	ndecals = 0;
@@ -784,7 +803,7 @@ void effects_draw_crackle(float ox, float oy, float sx, float sy, int shots, int
 		{
 			int type = pshot[i][1], w = pshot[i][2], h = pshot[i][3];
 			if ((type != 2 && type != 5) || w <= 0 || w > 64) continue;   // plasma and the super plasma beam
-			float chance = type == 5 ? 0.6f : 0.3f;
+			float chance = type == 5 ? 0.8f : 0.45f;
 			float cx = pshot[i][9] + w / 2.0f, cy = pshot[i][10] + h / 2.0f;
 			float r, g, b;
 			shot_colour((int)cx, (int)cy, &r, &g, &b);
@@ -792,14 +811,14 @@ void effects_draw_crackle(float ox, float oy, float sx, float sy, int shots, int
 			{
 				if (crand() > chance) continue;
 				float angle = crand() * 6.2832f, start = w / 2.0f;
-				arc(cx + cosf(angle) * start, cy + sinf(angle) * start, angle, 3 + (int)(crand() * (type == 5 ? 7 : 4)), r, g, b, 0.7f * k, 1);
+				arc(cx + cosf(angle) * start, cy + sinf(angle) * start, angle, 4 + (int)(crand() * (type == 5 ? 8 : 5)), r, g, b, 0.85f * k, 1);
 			}
 		}
 	}
-	if (bar && health > 0 && crand() < 0.22f)
+	if (bar && health > 0 && crand() < 0.35f)
 	{
 		// along the health bar (x 118 on, 8 pixels for each point, rows 192-199)
 		float end = 118 + health * 8.0f, from = 118 + crand() * (end - 124);
-		arc(from, 195 + crand() * 2, crand() < 0.5f ? 0 : 3.1416f, 4 + (int)(crand() * 7), 0.55f, 1, 0.6f, 0.55f * k, 1);
+		arc(from, 195 + crand() * 2, crand() < 0.5f ? 0 : 3.1416f, 5 + (int)(crand() * 8), 0.55f, 1, 0.6f, 0.7f * k, 1);
 	}
 }
