@@ -634,7 +634,7 @@ void render_game(int w, int h)
 
 	// the picture into its texture
 	int tw, th;
-	GLuint source;
+	GLuint source, glow_source = 0;
 	glActiveTexture(GL_TEXTURE0);
 	int wide = widescreen_now(w, h);
 	if (!sys_playfield_on) decals_clear = 1;   // scorch and blood stay in their room
@@ -646,6 +646,14 @@ void render_game(int w, int h)
 		glActiveTexture(GL_TEXTURE0);
 		glBindTexture(GL_TEXTURE_2D, tex_graphics);
 		glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 320, 200, GL_RGBA, GL_UNSIGNED_BYTE, pix_graphics);
+		// bloom comes from the game's own frame: blood and scorch on the floor don't glow
+		glow_source = tex_graphics;
+		if (wide)
+		{
+			glBindTexture(GL_TEXTURE_2D, tex_wide);
+			glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 320, 192, GL_RGBA, GL_UNSIGNED_BYTE, pix_graphics);
+			glow_source = tex_wide;
+		}
 		source = compose(wide);
 		tw = 320; th = wide ? 192 : 200;
 	}
@@ -678,7 +686,7 @@ void render_game(int w, int h)
 	}
 
 	float strength = bloom_strength();
-	if (strength > 0 && bloom_extract && bloom_blur) make_bloom(source, tw, th);
+	if (strength > 0 && bloom_extract && bloom_blur) make_bloom(glow_source ? glow_source : source, tw, th);
 	else strength = 0;
 
 	glViewport(0, 0, w, h);
