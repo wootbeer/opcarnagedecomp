@@ -1,6 +1,11 @@
 Changelog
 =========
 
+Unreleased
+----------
+- Gamepad: the A that picks Resume in the settings no longer also goes to the game (it could answer Yes to the quit question)
+- Android: with Stereo or Sound variety on, your weapons are a little quieter, so they don't stand out over everything on phone speakers
+
 0.3.0
 -----
 New settings menu (F10, Select on a gamepad, MENU on touch). Every effect is off by Default, so the game plays and looks like the original until you turn things on.

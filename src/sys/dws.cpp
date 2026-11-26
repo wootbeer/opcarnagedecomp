@@ -614,6 +614,12 @@ i16 dws_DPlay(dws_DPLAY far *dplay)
 			else vc->kind = KIND_FX;
 			pan_gains(vc->kind == KIND_MUSIC ? -1 : x, &vc->left, &vc->right);
 			vc->rate = 1; vc->frac = 0; vc->gain = 1; vc->send = 1; vc->tone = 1; vc->lp = 0;
+#ifdef __ANDROID__
+			// with Stereo or Sound variety everything else sits a little further
+			// away; on a phone's small speakers the player's guns, always closest,
+			// stick out, so they come down a touch (-1.4 dB)
+			if (vc->kind == KIND_GUN && (settings.stereo || settings.variety)) vc->gain = 0.85f;
+#endif
 			if (settings.variety && (vc->kind == KIND_FX || vc->kind == KIND_GUN))
 			{
 				// a touch higher or lower each time, so a sound heard again and
@@ -626,7 +632,7 @@ i16 dws_DPlay(dws_DPLAY far *dplay)
 					float d = (float)(x - (sd[0][9] + (sd[0][2] >> 1)));
 					d = (d < 0 ? -d : d) / 240;
 					if (d > 1) d = 1;
-					vc->gain = 1 - 0.12f * d;
+					vc->gain *= 1 - 0.12f * d;
 					vc->send = 1 + 0.7f * d;
 					vc->tone = 1 - 0.45f * d * d;
 				}

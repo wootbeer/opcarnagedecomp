@@ -91,6 +91,12 @@ void sys_pad_update(const sys_pad *pad, unsigned touch)
 	unsigned char want[256];
 	memset(want, 0, sizeof want);
 	unsigned act = touch;
+	// a button held when the game changes state (pause, the abort question)
+	// or when the settings close does nothing more until it's let go, so the
+	// A that picked Resume doesn't also answer the game
+	static int last_state = -1;
+	static unsigned stale;
+	if (!pad) last_state = -1;   // the settings are open (or no gamepad)
 	if (pad)
 	{
 		const float dead = settings.dead_zone / 100.0f;
@@ -104,10 +110,6 @@ void sys_pad_update(const sys_pad *pad, unsigned touch)
 		}
 		if (pad->lt > 0.5f) b |= PAD_BIT(PAD_L2);
 		if (pad->rt > 0.5f) b |= PAD_BIT(PAD_R2);
-		// a button held when the game changes state (pause, the abort question)
-		// does nothing more until it's let go, so it doesn't carry over
-		static int last_state = -1;
-		static unsigned stale;
 		int state = game_paused ? game_paused : sys_playfield_on ? 3 : 4;
 		if (state != last_state) { stale = b; last_state = state; }
 		stale &= b;
