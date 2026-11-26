@@ -250,6 +250,14 @@ void setpallette(char far *buffer, i16 first, i16 number)
 	sys_wait_retrace();
 	for (i16 i = 0; i < number * 3; i++)
 		sys_dac[(first * 3 + i) % 768] = buffer[first * 3 + i] & 63;
+
+	// PORT: a screen coming up out of black ends a Skip waits press
+	// (the first step of a fade-in counts; the last step of a fade-out is dark)
+	static int dark = 1;
+	int brightest = 0;
+	for (int i = 0; i < 768; i++) if (sys_dac[i] > brightest) brightest = sys_dac[i];
+	if (dark && brightest >= 2) sys_skip_screen_shown();
+	dark = brightest <= 1;
 }
 
 // lines 738-747: BIOS set video mode

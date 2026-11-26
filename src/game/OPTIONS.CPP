@@ -406,7 +406,7 @@ void title(void)
 	soundplay(3, 0, 0, 999, 1);
 	for (count = 0; count < waitperiod; count++)
 	{
-		if (sys_skip_active()) break;  // PORT: Skip waits
+		if (count > 0 && sys_skip_active()) break;  // PORT: Skip waits
 		checktimer();
 		if (count < 16)
 		{
@@ -468,7 +468,7 @@ void title(void)
 	soundplay(3, 0, 47857U, 1999, 1);
 	for (count = 80; count >= 0; count -= 16)
 	{
-		if (sys_skip_active()) goto skipintro;  // PORT: Skip waits
+		if (count < 80 && sys_skip_active()) goto skipintro;  // PORT: Skip waits
 		checktimer();
 		incscale(spritebuffer + 20000, 80 - count / 2, 39 - count / 10, count + 158, count / 8 + 10, 160, 12);
 		flipscreen();

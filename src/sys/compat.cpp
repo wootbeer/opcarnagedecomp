@@ -94,13 +94,19 @@ void sys_log(const char *fmt, ...)
 
 // Skip waits: the shell calls sys_skip_press on any key, button or tap. A
 // press is kept for up to 2 seconds until a wait sees it (it may come during
-// a fade); from then on every wait for the next 0.6 seconds ends too, so one
-// press gets through a whole screen.
+// a fade). From then on every wait ends, so the whole screen goes, until the
+// next screen comes up out of black (sys_skip_screen_shown, from setpallette)
+// or 5 seconds pass. So one press skips one screen.
 static volatile uint64_t skip_pressed, skip_used;
 
 void sys_skip_press(void)
 {
 	if (settings.skip_waits) skip_pressed = plat_ticks_us();
+}
+
+void sys_skip_screen_shown(void)
+{
+	skip_used = 0;
 }
 
 int sys_skip_active(void)
@@ -112,5 +118,5 @@ int sys_skip_active(void)
 		skip_used = now;
 		return 1;
 	}
-	return skip_used && now - skip_used < 600000;
+	return skip_used && now - skip_used < 5000000;
 }
