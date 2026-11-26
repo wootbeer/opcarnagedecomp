@@ -97,7 +97,7 @@ F10, Select (Back) on a gamepad, or MENU on the touch controls opens the setting
   - Color: Default, Vivid, Warm, Cool, Cinematic, Muted, or By sector (a different look for each sector)
   - Brightness
   - Heat shimmer: the air ripples above lava and fire
-  - Ambient occlusion: soft shade along the walls and under the sprites
+  - Ambient occlusion: soft shade on the floor below and right of the walls and under the sprites, the way the game's own art is lit
 - Accessibility: Reduce flashing (softer screen flashes and glows, no damage flash) and Reduce motion (no shake or shockwave rings)
 - Controls:
   - Right stick: Aim (fire with a button), Aim and fire, or Off. The original had no right stick, so Aim is on by Default

@@ -335,14 +335,14 @@ static const char *compose_src =
 	"		}\n"
 	"		if (UseAO > 0.0) {\n"
 	"			float o = texture2D(Occlusion, vec2(v_uv.x, gy)).r;\n"
-	"			float s = 0.0;\n"   // under the sprites: a soft blot down and right
-	"			s += step(0.25, texture2D(Game, g - vec2(1.0 / 320.0, 2.0 / 200.0)).a);\n"
+	"			float s = 0.0;\n"   // under the sprites: a soft blot down and right, as the light comes from the top left
+	"			s += step(0.25, texture2D(Game, g - vec2(1.0 / 320.0, 1.0 / 200.0)).a);\n"
+	"			s += step(0.25, texture2D(Game, g - vec2(2.0 / 320.0, 2.0 / 200.0)).a);\n"
 	"			s += step(0.25, texture2D(Game, g - vec2(3.0 / 320.0, 2.0 / 200.0)).a);\n"
-	"			s += step(0.25, texture2D(Game, g - vec2(-1.0 / 320.0, 2.0 / 200.0)).a);\n"
-	"			s += step(0.25, texture2D(Game, g - vec2(1.0 / 320.0, 4.0 / 200.0)).a);\n"
-	"			s += step(0.25, texture2D(Game, g - vec2(1.0 / 320.0, 0.0)).a);\n"
-	"			s += step(0.25, texture2D(Game, g - vec2(4.0 / 320.0, 4.0 / 200.0)).a);\n"
-	"			s += step(0.25, texture2D(Game, g - vec2(-2.0 / 320.0, 4.0 / 200.0)).a);\n"
+	"			s += step(0.25, texture2D(Game, g - vec2(2.0 / 320.0, 3.0 / 200.0)).a);\n"
+	"			s += step(0.25, texture2D(Game, g - vec2(1.0 / 320.0, 2.0 / 200.0)).a);\n"
+	"			s += step(0.25, texture2D(Game, g - vec2(3.0 / 320.0, 4.0 / 200.0)).a);\n"
+	"			s += step(0.25, texture2D(Game, g - vec2(4.0 / 320.0, 3.0 / 200.0)).a);\n"
 	"			c.rgb *= 1.0 - bg * (0.4 * o + 0.3 * s / 7.0);\n"
 	"		}\n"
 	"		vec4 L = texture2D(Lights, l);\n"
@@ -592,8 +592,8 @@ static int layers_on(void)
 			|| settings.fx_dynshadows || settings.fx_roomglow || settings.fx_relief);
 }
 
-// Ambient occlusion: the room's wall rectangles (the game's collision walls),
-// blurred, as the shade they put on the floor next to them. Made again when
+// Ambient occlusion: the room's wall rectangles (the game's collision walls)
+// as the shade they put on the floor down and to the right of them. Made again when
 // the walls change (a new room, a door opening).
 static void update_occlusion(void)
 {
@@ -606,7 +606,7 @@ static void update_occlusion(void)
 	if (hash == occlusion_hash) return;
 	occlusion_hash = hash;
 
-	static float a[200][320], b[200][320];
+	static float a[200][320];
 	memset(a, 0, sizeof a);
 	static unsigned char solid[200][320];
 	memset(solid, 0, sizeof solid);
@@ -622,35 +622,22 @@ static void update_occlusion(void)
 		for (int y = y1; y <= y2; y++)
 			for (int x = x1; x <= x2; x++) { a[y][x] = 1; solid[y][x] = 1; }
 	}
-	// the walls are thin lines along the room's edges: shade by the distance
-	// to the nearest one (a two-pass chamfer distance), fading out over 10 pixels
-	for (int y = 0; y < 200; y++)
-		for (int x = 0; x < 320; x++) b[y][x] = solid[y][x] ? 0 : 1e6f;
-	for (int y = 0; y < 200; y++)
-		for (int x = 0; x < 320; x++)
-		{
-			float d = b[y][x];
-			if (x > 0 && b[y][x - 1] + 1 < d) d = b[y][x - 1] + 1;
-			if (y > 0 && b[y - 1][x] + 1 < d) d = b[y - 1][x] + 1;
-			if (x > 0 && y > 0 && b[y - 1][x - 1] + 1.414f < d) d = b[y - 1][x - 1] + 1.414f;
-			if (x < 319 && y > 0 && b[y - 1][x + 1] + 1.414f < d) d = b[y - 1][x + 1] + 1.414f;
-			b[y][x] = d;
-		}
-	for (int y = 199; y >= 0; y--)
-		for (int x = 319; x >= 0; x--)
-		{
-			float d = b[y][x];
-			if (x < 319 && b[y][x + 1] + 1 < d) d = b[y][x + 1] + 1;
-			if (y < 199 && b[y + 1][x] + 1 < d) d = b[y + 1][x] + 1;
-			if (x < 319 && y < 199 && b[y + 1][x + 1] + 1.414f < d) d = b[y + 1][x + 1] + 1.414f;
-			if (x > 0 && y < 199 && b[y + 1][x - 1] + 1.414f < d) d = b[y + 1][x - 1] + 1.414f;
-			b[y][x] = d;
-		}
+	// The game's art is lit from the top left (its baked shadows fall down
+	// and to the right, under the sprites too), so the walls' shade does the
+	// same: a floor pixel is shaded by a wall up and to the left of it, the
+	// nearer the darker, over about 10 pixels
 	for (int y = 0; y < 200; y++)
 		for (int x = 0; x < 320; x++)
 		{
-			float f = 1 - b[y][x] / 10;
-			a[y][x] = f > 0 ? f * f : 0;
+			float o = 0;
+			if (!solid[y][x])
+				for (int k = 1; k <= 10; k++)
+				{
+					int xx = x - (k * 7 + 5) / 10, yy = y - k;
+					if (xx < 0 || yy < 0) break;
+					if (solid[yy][xx]) { float f = 1 - k / 11.0f; o = f * f; break; }
+				}
+			a[y][x] = o;
 		}
 	static uint32_t pix[200 * 320];
 	for (int y = 0; y < 200; y++)
