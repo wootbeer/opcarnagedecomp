@@ -82,6 +82,7 @@ static int npopups;
 
 static float shake_amount, shake_x, shake_y;
 static double clock_s;   // effects time: stops with the game
+static float ambient_quiet;   // seconds before sparkles and bubbles start in a new room
 
 double effects_clock(void)
 {
@@ -399,8 +400,12 @@ static void handle(const event &e)
 		rumble(1.0f, 400);
 		break;
 	case SYS_EV_ROOM:
+		// a new room: nothing from the last one carries over
 		ndecals = 0;
 		room_changed = 1;
+		nparts = 0;
+		npopups = 0;
+		ambient_quiet = 0.3f;   // and nothing new until the new room's sprites are in
 		break;
 	case SYS_EV_BOMB:
 		if (settings.fx_explosions)
@@ -458,6 +463,7 @@ static int lava_at(int x, int y)
 // sparkling, tread marks and footprints
 static void ambient_effects(float dt)
 {
+	if (ambient_quiet > 0) { ambient_quiet -= dt; return; }
 	if (settings.fx_lava)
 	{
 		int n = nofwater > 20 ? 20 : nofwater;
