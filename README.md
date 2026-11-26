@@ -49,7 +49,7 @@ Gamepad:
 | Gamepad | Game |
 |---|---|
 | Left stick / D-pad | Move, menus |
-| Right stick | Aim and fire (see Controls) |
+| Right stick | Aim (see Controls) |
 | A, Right trigger | Fire (A is also Enter and Yes) |
 | B | Esc (and No) |
 | X | Bomb |
@@ -89,7 +89,7 @@ F10, Start on a gamepad, or MENU on the touch controls opens the settings. The g
   - Brightness
 - Accessibility: Reduce flashing (softer screen flashes and glows, no damage flash) and Reduce motion (no shake or shockwave rings)
 - Controls:
-  - Right stick: Aim and fire, Aim (fire with a button) or Off. The original had no right stick, so this is on by Default
+  - Right stick: Aim (fire with a button), Aim and fire, or Off. The original had no right stick, so Aim is on by Default
   - Aim directions: 8 (Default) or 16
   - Swap sticks: move with the right stick, aim with the left
   - Stick dead zone

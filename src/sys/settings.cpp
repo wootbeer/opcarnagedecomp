@@ -25,7 +25,7 @@ void settings_defaults(void)
 	settings.touch_size = 100;
 	settings.touch_opacity = 100;
 	for (int i = 0; i < PAD_NREMAP; i++) settings.map[i] = default_map[i];
-	settings.aim_stick = AIM_FIRE;   // the original has no right stick; this only adds it
+	settings.aim_stick = AIM_ONLY;   // the original has no right stick; this only adds it
 	settings.aim16 = settings.swap_sticks = settings.mouse_aim = 0;
 	settings.dead_zone = 35;
 	settings.fx_muzzle = settings.fx_sparks = settings.fx_explosions = 0;
