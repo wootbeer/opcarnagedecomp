@@ -85,6 +85,12 @@ int sys_shot_dir(int shootrotation)
 // screen and its quit question have fixed buttons (below).
 
 static unsigned char padheld[256];
+static volatile int hold_off;   // set from the game thread: held buttons go stale
+
+void sys_pad_hold_off(void)
+{
+	hold_off = 1;
+}
 
 void sys_pad_update(const sys_pad *pad, unsigned touch)
 {
@@ -96,7 +102,7 @@ void sys_pad_update(const sys_pad *pad, unsigned touch)
 	// A that picked Resume doesn't also answer the game
 	static int last_state = -1;
 	static unsigned stale;
-	if (!pad) last_state = -1;   // the settings are open (or no gamepad)
+	if (!pad || hold_off) { last_state = -1; hold_off = 0; }   // the settings are open (or no gamepad), or a skip
 	if (pad)
 	{
 		const float dead = settings.dead_zone / 100.0f;

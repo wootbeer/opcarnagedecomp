@@ -1,6 +1,11 @@
 Changelog
 =========
 
+Unreleased
+----------
+- Turrets and spawn tunnels set into the walls get no ambient occlusion or shadows, so they blend into the wall
+- The key or button press that skips a screen (Skip waits) no longer goes on to the game
+
 0.3.1
 -----
 - Gamepad: the A that picks Resume in the settings no longer also goes to the game (it could answer Yes to the quit question)

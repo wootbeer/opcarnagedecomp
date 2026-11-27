@@ -36,10 +36,22 @@ void sys_hit_flash(int index)
 	flash_frames[slot] = 2;
 }
 
+// Set into the walls: spawn tunnels (10), pulse cannons (20), wall cannons
+// (22) and round cannons not riding a tank (15). They cast no shadow.
+int sys_wall_fixture(int i)
+{
+	int t = sd[i][1];
+	return t == 10 || t == 20 || t == 22 || (t == 15 && !(i > 0 && sd[i - 1][1] == 16));
+}
+
+// The mask mark for a sprite drawn at x, y: 2 just hit, 3 set into a wall, 1 any other
 static unsigned char sprite_mark(i16 x, i16 y)
 {
 	for (int i = 0; i < 4; i++)
 		if (flash_frames[i] > 0 && sd[flash_index[i]][9] == x && sd[flash_index[i]][10] == y) return 2;
+	int n = nofs > 50 ? 50 : nofs;
+	for (int i = 1; i < n; i++)
+		if (sd[i][9] == x && sd[i][10] == y && sys_wall_fixture(i)) return 3;
 	return 1;
 }
 

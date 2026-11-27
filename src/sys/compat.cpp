@@ -119,6 +119,10 @@ int sys_skip_active(void)
 	{
 		skip_pressed = 0;
 		skip_used = now;
+		// the press that skipped goes no further: the game doesn't see it, and
+		// a button still held does nothing until it's let go
+		for (int i = 0; i < 256; i++) keybstatus[i] = 0;
+		sys_pad_hold_off();
 		return 1;
 	}
 	return skip_used && now - skip_used < 5000000;

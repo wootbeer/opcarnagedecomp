@@ -328,7 +328,7 @@ static const char *compose_src =
 	"	}\n"
 	"	vec4 c = texture2D(Game, g);\n"
 	"	if (gy < 0.96) {\n"             // the playfield, not the status line
-	"		float bg = 1.0 - step(0.25, c.a);\n"
+	"		float bg = 1.0 - step(0.25, c.a);\n"   // casters below are step(0.4): sprites set into walls cast no shadow
 	"		vec2 l = vec2(v_uv.x, 1.0 - gy);\n"
 	"		if (UseDecals > 0.0) {\n"
 	"			vec4 d = texture2D(Decals, l);\n"
@@ -337,18 +337,18 @@ static const char *compose_src =
 	"		}\n"
 	"		if (UseShadows > 0.0) {\n"   // light from the top left
 	"			vec4 s = texture2D(Game, g - vec2(2.0 / 320.0, 3.0 / 200.0));\n"
-	"			c.rgb *= 1.0 - 0.42 * step(0.25, s.a) * bg * (1.0 - glowing(s.rgb));\n"
+	"			c.rgb *= 1.0 - 0.42 * step(0.4, s.a) * bg * (1.0 - glowing(s.rgb));\n"
 	"		}\n"
 	"		if (UseAO > 0.0) {\n"
 	"			float o = texture2D(Occlusion, vec2(v_uv.x, gy)).r;\n"
 	"			float s = 0.0;\n"   // under the sprites: a soft blot down and right, as the light comes from the top left
-	"			s += step(0.25, texture2D(Game, g - vec2(1.0 / 320.0, 1.0 / 200.0)).a);\n"
-	"			s += step(0.25, texture2D(Game, g - vec2(2.0 / 320.0, 2.0 / 200.0)).a);\n"
-	"			s += step(0.25, texture2D(Game, g - vec2(3.0 / 320.0, 2.0 / 200.0)).a);\n"
-	"			s += step(0.25, texture2D(Game, g - vec2(2.0 / 320.0, 3.0 / 200.0)).a);\n"
-	"			s += step(0.25, texture2D(Game, g - vec2(1.0 / 320.0, 2.0 / 200.0)).a);\n"
-	"			s += step(0.25, texture2D(Game, g - vec2(3.0 / 320.0, 4.0 / 200.0)).a);\n"
-	"			s += step(0.25, texture2D(Game, g - vec2(4.0 / 320.0, 3.0 / 200.0)).a);\n"
+	"			s += step(0.4, texture2D(Game, g - vec2(1.0 / 320.0, 1.0 / 200.0)).a);\n"
+	"			s += step(0.4, texture2D(Game, g - vec2(2.0 / 320.0, 2.0 / 200.0)).a);\n"
+	"			s += step(0.4, texture2D(Game, g - vec2(3.0 / 320.0, 2.0 / 200.0)).a);\n"
+	"			s += step(0.4, texture2D(Game, g - vec2(2.0 / 320.0, 3.0 / 200.0)).a);\n"
+	"			s += step(0.4, texture2D(Game, g - vec2(1.0 / 320.0, 2.0 / 200.0)).a);\n"
+	"			s += step(0.4, texture2D(Game, g - vec2(3.0 / 320.0, 4.0 / 200.0)).a);\n"
+	"			s += step(0.4, texture2D(Game, g - vec2(4.0 / 320.0, 3.0 / 200.0)).a);\n"
 	"			c.rgb *= 1.0 - bg * (0.4 * o + 0.3 * s / 7.0);\n"
 	"		}\n"
 	"		vec4 L = texture2D(Lights, l);\n"
@@ -360,8 +360,8 @@ static const char *compose_src =
 	"			float fall = MainLight.z * clamp(1.0 - d / 140.0, 0.0, 1.0);\n"
 	"			if (fall > 0.0 && d > 0.5) {\n"
 	"				vec2 step1 = to / d / vec2(320.0, 200.0);\n"
-	"				float o = step(0.25, texture2D(Game, g - step1 * 2.0).a) + step(0.25, texture2D(Game, g - step1 * 4.0).a)\n"
-	"					+ step(0.25, texture2D(Game, g - step1 * 6.0).a);\n"
+	"				float o = step(0.4, texture2D(Game, g - step1 * 2.0).a) + step(0.4, texture2D(Game, g - step1 * 4.0).a)\n"
+	"					+ step(0.4, texture2D(Game, g - step1 * 6.0).a);\n"
 	"				c.rgb *= 1.0 - 0.5 * fall * bg * min(o, 2.0) * 0.5;\n"
 	"			}\n"
 	"		}\n"
@@ -665,6 +665,17 @@ static void update_occlusion(void)
 	for (int i = 0; i < n; i++)
 		for (int k = 0; k < 4; k++) hash = (hash ^ (unsigned)(unsigned short)wall[i][k]) * 16777619u;
 	hash ^= (unsigned)n;
+	// turrets and spawn tunnels set into the walls count as wall: no shade on
+	// them. A round cannon turns, so its place is where it sits (20, 21)
+	int fixture[50][4], nf = 0;
+	for (int i = 1; i < nofs && i < 50; i++)
+		if (sys_wall_fixture(i))
+		{
+			int x = sd[i][1] == 15 ? sd[i][20] : sd[i][9], y = sd[i][1] == 15 ? sd[i][21] : sd[i][10];
+			int f[4] = { x, y, x + sd[i][2] - 1, y + sd[i][3] - 1 };
+			for (int k = 0; k < 4; k++) { fixture[nf][k] = f[k]; hash = (hash ^ (unsigned)(unsigned short)f[k]) * 16777619u; }
+			nf++;
+		}
 	if (hash == occlusion_hash) return;
 	occlusion_hash = hash;
 
@@ -672,9 +683,10 @@ static void update_occlusion(void)
 	memset(a, 0, sizeof a);
 	static unsigned char solid[200][320];
 	memset(solid, 0, sizeof solid);
-	for (int i = 0; i < n; i++)
+	for (int i = 0; i < n + nf; i++)
 	{
-		int x1 = wall[i][0], y1 = wall[i][1], x2 = wall[i][2], y2 = wall[i][3];
+		const int *w = i < n ? (const int *)0 : fixture[i - n];
+		int x1 = w ? w[0] : wall[i][0], y1 = w ? w[1] : wall[i][1], x2 = w ? w[2] : wall[i][2], y2 = w ? w[3] : wall[i][3];
 		if (x1 > x2) { int t = x1; x1 = x2; x2 = t; }
 		if (y1 > y2) { int t = y1; y1 = y2; y2 = t; }
 		if (x1 < 0) x1 = 0;
@@ -855,8 +867,11 @@ void render_game(int w, int h)
 	if (layers_on())
 	{
 		sys_draw_graphics(pix_graphics, 320, SYS_RGBA);
+		// background 0, a sprite 0.5, one just hit 1, one set into a wall
+		// 0.31 (a sprite, but it casts no shadow)
+		static const uint32_t mask_alpha[4] = { 0, 0x80000000u, 0xFF000000u, 0x50000000u };
 		for (int i = 0; i < 64000; i++)
-			pix_graphics[i] = (pix_graphics[i] & 0x00FFFFFF) | (sys_vram_mask[i] == 0 ? 0 : sys_vram_mask[i] == 1 ? 0x80000000u : 0xFF000000u);   // alpha: the sprites
+			pix_graphics[i] = (pix_graphics[i] & 0x00FFFFFF) | mask_alpha[sys_vram_mask[i] & 3];   // alpha: the sprites
 		glActiveTexture(GL_TEXTURE0);
 		glBindTexture(GL_TEXTURE_2D, tex_graphics);
 		glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 320, 200, GL_RGBA, GL_UNSIGNED_BYTE, pix_graphics);
