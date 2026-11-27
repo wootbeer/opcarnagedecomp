@@ -44,6 +44,7 @@ struct voice
 	float rate, frac;   // Sound variety: playback speed, and where between samples
 	float gain, send;   //   level, and how much goes to the reverb
 	float tone, lp;     //   a gentle low pass for far sounds (1: none), its state
+	int fade;           // samples into the sound, for a 1 ms fade in (not on music)
 };
 
 // What a voice is playing: the Music, Sound effects and Voices levels, and
@@ -434,6 +435,7 @@ static void mix_enhanced(short *out, int n, int volume)
 				f = s / 128.0f;
 			}
 			if (vc->tone < 1) { vc->lp += (f - vc->lp) * vc->tone; f = vc->lp; }
+			if (vc->fade < 8) f *= ++vc->fade / 8.0f;   // no click as it starts
 			f *= level[vc->kind] * vc->gain;
 			if (vc->kind != KIND_MUSIC) send += f * (vc->left + vc->right) * 0.5f * vc->send;
 			if (vc->kind == KIND_MUSIC) music += f;
@@ -611,6 +613,11 @@ i16 dws_DPlay(dws_DPLAY far *dplay)
 			voice *vc = &voices[slot];
 			vc->data = p + offset;
 			vc->length = length;
+			// every DWD here starts with 10 bytes of 0x69 (header filler, not
+			// sound): a loud 1 ms click at the start of every sound. Skip it
+			u32 pad = 0;
+			while (pad < 16 && pad < length && vc->data[pad] == 0x69) pad++;
+			if (pad >= 8 && pad < length) { vc->data += pad; vc->length -= pad; }
 			vc->pos = 0;
 			vc->count = dplay->count;
 			vc->priority = dplay->priority;
@@ -625,6 +632,7 @@ i16 dws_DPlay(dws_DPLAY far *dplay)
 			else vc->kind = KIND_FX;
 			pan_gains(vc->kind == KIND_MUSIC ? -1 : x, &vc->left, &vc->right);
 			vc->rate = 1; vc->frac = 0; vc->gain = 1; vc->send = 1; vc->tone = 1; vc->lp = 0;
+			vc->fade = vc->kind == KIND_MUSIC ? 8 : 0;   // music chunks follow on seamlessly
 			if (settings.variety && vc->kind != KIND_MUSIC && vc->kind != KIND_VOICE)
 			{
 				// a touch higher or lower each time, so a sound heard again and

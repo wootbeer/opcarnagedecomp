@@ -5,6 +5,8 @@ Unreleased
 ----------
 - Turrets and spawn tunnels set into the walls get no ambient occlusion or shadows, so they blend into the wall
 - The key or button press that skips a screen (Skip waits) no longer goes on to the game
+- Fixed a click at the start of every sound: each sound file starts with a few bytes of padding that were played as sound. With the Sound settings on, sounds also fade in over 1 ms
+- Bloom no longer washes over enemies on top of lava
 
 0.3.1
 -----

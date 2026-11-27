@@ -95,6 +95,7 @@ static const char *picture_footer =
 	"uniform float Contrast;\n"
 	"uniform float Saturation;\n"
 	"uniform float Brightness;\n"
+	"uniform float SpriteMask;\n"   // 1: the picture's alpha says which pixels are sprites
 	"vec3 BloomKey(vec3 c) {\n"
 	"	float hi = max(c.r, max(c.g, c.b));\n"
 	"	float lo = min(c.r, min(c.g, c.b));\n"
@@ -110,6 +111,7 @@ static const char *picture_footer =
 	"		vec3 glow = (texture2D(BloomA, v_uv).rgb + texture2D(BloomB, v_uv).rgb) * 0.5;\n"
 	"		vec3 here = BloomKey(src_texel(v_uv * SourceSize).rgb);\n"
 	"		vec3 added = min(max(glow - here * 0.8, 0.0) * BloomStrength, 0.6);\n"
+	"		added *= 1.0 - 0.75 * SpriteMask * step(0.25, src_texel(v_uv * SourceSize).a);\n"   // enemies over lava stay clear
 	"		c = 1.0 - (1.0 - c) * (1.0 - added);\n"
 	"	}\n"
 	"	c = (c - 0.5) * Contrast + 0.5;\n"
@@ -226,7 +228,7 @@ struct picture_program
 	GLuint id;
 	int tried;
 	GLint texture, source_size, tex_rect, output_size, prescale;
-	GLint bloom_a, bloom_b, bloom_strength, lift, gain, contrast, saturation, brightness;
+	GLint bloom_a, bloom_b, bloom_strength, lift, gain, contrast, saturation, brightness, sprite_mask;
 };
 
 static picture_program programs[FILTER_COUNT];
@@ -272,6 +274,7 @@ static void build(picture_program *p, int filter)
 	p->contrast = glGetUniformLocation(id, "Contrast");
 	p->saturation = glGetUniformLocation(id, "Saturation");
 	p->brightness = glGetUniformLocation(id, "Brightness");
+	p->sprite_mask = glGetUniformLocation(id, "SpriteMask");
 }
 
 // The status line over the picture in Widescreen: colour 0 is see-through,
@@ -382,7 +385,7 @@ static const char *compose_src =
 	"		c.rgb = mix(c.rgb, vec3(1.0), 0.85 * step(0.75, c.a));\n"   // hit flash: only the sprite that was hit
 
 	"	}\n"
-	"	gl_FragColor = vec4(min(c.rgb, vec3(1.0)), 1.0);\n"
+	"	gl_FragColor = vec4(min(c.rgb, vec3(1.0)), c.a);\n"   // the sprite mask, for bloom
 	"}\n";
 
 // ---- textures and bloom targets ---------------------------------------------------
@@ -895,6 +898,9 @@ void render_game(int w, int h)
 	else if (sys_videomode == 0x13)
 	{
 		sys_draw_graphics(pix_graphics, 320, SYS_RGBA);
+		if (sys_playfield_on)   // the sprite mask in the alpha, for bloom
+			for (int i = 0; i < 64000; i++)
+				pix_graphics[i] = (pix_graphics[i] & 0x00FFFFFF) | (sys_vram_mask[i] ? 0xFF000000u : 0);
 		if (wide)
 		{
 			// the playfield alone; the status line is drawn after
@@ -968,6 +974,7 @@ void render_game(int w, int h)
 	glUniform1f(p->contrast, g->contrast);
 	glUniform1f(p->saturation, g->saturation);
 	glUniform1f(p->brightness, settings.brightness / 100.0f);
+	glUniform1f(p->sprite_mask, sys_videomode == 0x13 && sys_playfield_on ? 1.0f : 0.0f);
 	glActiveTexture(GL_TEXTURE1);
 	glBindTexture(GL_TEXTURE_2D, bloom_level[0].tex);
 	glActiveTexture(GL_TEXTURE2);
