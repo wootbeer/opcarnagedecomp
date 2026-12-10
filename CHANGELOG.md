@@ -1,6 +1,11 @@
 Changelog
 =========
 
+Unreleased
+----------
+- About page has credits for the original game and the screen filters, and a link to github.com/wootbeer
+- The PC zips and the APK include the xBR-lv2 license
+
 0.3.2
 -----
 - Turrets and spawn tunnels set into the walls get no ambient occlusion or shadows, so they blend into the wall

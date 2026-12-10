@@ -48,3 +48,10 @@ Steam Deck
 4. Go back to Gaming Mode and play
 
 It starts full screen on the Deck. Use Steam + X to bring up the keyboard for the password and high score name.
+
+Credits
+-------
+Port by wootbeer, https://github.com/wootbeer
+Original game by Robert and Patrick Maidorn (Midnight Synergy).
+Screen filters: LCD3x by Gigaherz, CRT by Timothy Lottes, xBR-lv2 by Hyllian.
+The xBR-lv2 license is in the licenses folder.

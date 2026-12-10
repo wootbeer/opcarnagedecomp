@@ -186,7 +186,13 @@ static void build(void)
 		text("Operation Carnage");
 		text("Version " CARNAGE_VERSION);
 		text("By wootbeer");
-		text("github.com/wootbeer/opcarnagedecomp");
+		text("github.com/wootbeer");
+		text("");
+		text("Original game by Robert and");
+		text("Patrick Maidorn, Midnight Synergy");
+		text("Screen filters by Gigaherz,");
+		text("Timothy Lottes and Hyllian");
+		text("Source: wootbeer/opcarnagedecomp");
 		action("Back", DO_BACK);
 	}
 	else if (page == PAGE_CHEATS)

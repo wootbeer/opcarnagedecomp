@@ -153,6 +153,8 @@ SDL2 and the C++ runtime are built into the program on both, so there are no ext
 
 Credits
 -------
+Original game by Robert and Patrick Maidorn (Midnight Synergy).
+
 Screen filters:
 - LCD3x, by Gigaherz (public domain)
 - CRT, by Timothy Lottes (public domain)

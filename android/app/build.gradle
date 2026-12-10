@@ -36,6 +36,8 @@ android {
 			}
 		}
 	}
+	// the xBR-lv2 license goes in the APK with the shader
+	sourceSets.main.assets.srcDirs += "../../licenses"
 	buildTypes {
 		release {
 			minifyEnabled false
