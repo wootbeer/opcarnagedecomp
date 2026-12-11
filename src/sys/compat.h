@@ -124,6 +124,7 @@ enum { CHEAT_GOD, CHEAT_AMMO, CHEAT_BOMBS, CHEAT_POWER, CHEAT_TRIPLE, CHEAT_SHIE
 int sys_cheat(int which);
 int sys_power(int n);        // power-up n (1 triple, 2 power weapon, 3 shield, 4 killer) is on
 void sys_cheats_frame(void); // once a frame in the rooms: keep health, bombs and ammo up
+int sys_cheated(void);       // a cheat was on in the game just over (reading clears it)
 int sys_hud_minimal(void);   // Minimal HUD: the game leaves out its corner counters (hud.cpp)
 static inline int sys_clamp(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 

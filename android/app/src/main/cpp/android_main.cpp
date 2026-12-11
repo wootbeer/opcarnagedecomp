@@ -502,6 +502,7 @@ static void renderthread(void)
 				game_frames = sys_frames_shown;
 			}
 		}
+		touch_hud_avoid(menu_is_open() ? 0 : &tv, h);
 		render_game(w, h);   // the picture, effects and the Widescreen status line
 		if (!menu_is_open()) touch_draw(&tv, w, h);
 		menu_draw(w, h);

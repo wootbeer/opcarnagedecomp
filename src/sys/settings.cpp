@@ -20,6 +20,7 @@ void settings_defaults(void)
 	settings.display = DISPLAY_DEFAULT;
 	settings.fullscreen = 0;
 	settings.widescreen = WIDE_OFF;
+	settings.hud = HUD_DEFAULT;
 	settings.volume = 100;
 	settings.touch_mode = TOUCH_AUTO;
 	settings.touch_fire = TOUCH_FIRE_BUTTON;
@@ -174,18 +175,19 @@ void settings_save(void)
 	snprintf(temp, sizeof temp, "%s.new", name);
 	FILE *f = fopen(temp, "w");
 	if (!f) return;
-	fprintf(f, "display=%d\nfullscreen=%d\nwidescreen=%d\nvolume=%d\n",
-		settings.display, settings.fullscreen, settings.widescreen, settings.volume);
-	fprintf(f, "touch_mode=%d\ntouch_size=%d\ntouch_opacity=%d\nrefresh_hz=%d\n",
-		settings.touch_mode, settings.touch_size, settings.touch_opacity, settings.refresh_hz);
+	fprintf(f, "display=%d\nfullscreen=%d\nwidescreen=%d\nhud=%d\nvolume=%d\n",
+		settings.display, settings.fullscreen, settings.widescreen, settings.hud, settings.volume);
+	fprintf(f, "touch_mode=%d\ntouch_fire=%d\ntouch_size=%d\ntouch_opacity=%d\nrefresh_hz=%d\n",
+		settings.touch_mode, settings.touch_fire, settings.touch_size, settings.touch_opacity, settings.refresh_hz);
 	for (int i = 0; i < PAD_NREMAP; i++) fprintf(f, "map_%s=%d\n", map_names[i], settings.map[i]);
 	for (int i = 0; i < NFLAGS; i++) fprintf(f, "%s=%d\n", flags[i].name, *flags[i].value);
 	fprintf(f, "screen_filter=%d\nbloom=%d\ncolor=%d\nbrightness=%d\nreverb=%d\nimpacts=%d\n",
 		settings.screen_filter, settings.bloom, settings.color, settings.brightness, settings.reverb, settings.impacts);
-	fprintf(f, "music_volume=%d\nfx_volume=%d\nvoice_volume=%d\nfx_lighting=%d\naim_stick=%d\ndead_zone=%d\n",
-		settings.music_volume, settings.fx_volume, settings.voice_volume, settings.fx_lighting,
-		settings.aim_stick, settings.dead_zone);
-	fprintf(f, "fx_intensity=%d\nleft_sens=%d\nright_sens=%d\nhud=%d\ntouch_fire=%d\ngun_volume=%d\nexplosion_volume=%d\n", settings.fx_intensity, settings.left_sens, settings.right_sens, settings.hud, settings.touch_fire, settings.gun_volume, settings.explosion_volume);
+	fprintf(f, "music_volume=%d\nfx_volume=%d\ngun_volume=%d\nexplosion_volume=%d\nvoice_volume=%d\n",
+		settings.music_volume, settings.fx_volume, settings.gun_volume, settings.explosion_volume, settings.voice_volume);
+	fprintf(f, "fx_lighting=%d\nfx_intensity=%d\naim_stick=%d\ndead_zone=%d\nleft_sens=%d\nright_sens=%d\n",
+		settings.fx_lighting, settings.fx_intensity, settings.aim_stick, settings.dead_zone,
+		settings.left_sens, settings.right_sens);
 	int ok = fflush(f) == 0 && !ferror(f);
 	fclose(f);
 	if (!ok) { remove(temp); return; }

@@ -5,6 +5,9 @@ Unreleased
 ----------
 - About page has credits for the original game and the screen filters, and a link to github.com/wootbeer
 - The PC zips and the APK include the xBR-lv2 license
+- Minimal HUD moves down out from under the touch buttons on Android
+- A game played with a cheat on doesn't go in the high scores
+- Reduce flashing also softens the Hit flash
 
 0.3.2
 -----

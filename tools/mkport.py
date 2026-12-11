@@ -220,6 +220,9 @@ clearhud:
     if name == 'OPTIONS.CPP':
         s = patch(s, 'if (keybstatus[57] | keybstatus[1] == 1) goto skipintro;',
                   'if (keybstatus[57] | keybstatus[1] == 1 || sys_skip_active()) goto skipintro;  // PORT: Skip waits', name, count=4)
+        # Cheats: a game played with one on doesn't go in the high scores
+        s = patch(s, '\t\t\tif (flagxx == 0) checkhighscore();\n',
+                  '\t\t\tif (!sys_cheated() && flagxx == 0) checkhighscore();  // PORT: cheats\n', name)
         s = patch(s, '\tfor (count = 0; count < waitperiod; count++)\n\t{\n\t\tchecktimer();\n',
                   '\tfor (count = 0; count < waitperiod; count++)\n\t{\n\t\tif (count > 0 && sys_skip_active()) break;  // PORT: Skip waits\n\t\tchecktimer();\n', name)
         s = patch(s, '\tfor (count = 80; count >= 0; count -= 16)\n\t{\n\t\tchecktimer();\n\t\tincscale(spritebuffer + 20000,',

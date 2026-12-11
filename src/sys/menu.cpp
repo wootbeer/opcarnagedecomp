@@ -40,14 +40,16 @@ static const char *const light_names[] = { "Off", "On", "Dark" };
 static const char *const impact_names[] = { "Off", "On", "Carnage" };
 static const char *const reverb_names[] = { "Off", "Low", "Medium", "High" };
 static const char *const onoff_names[] = { "Off", "On" };
-static const char *const touch_names[] = { "Auto", "Always", "Off" };
-static const char *const touch_fire_names[] = { "Default", "Aim stick" };
 static const char *const filter_names[] = { "Off", "LCD", "CRT", "CRT curved", "Scanlines", "Smooth (xBR)" };
 static const char *const bloom_names[] = { "Off", "Low", "Medium", "High", "Very high" };
 static const char *const color_names[] = { "Default", "Vivid", "Warm", "Cool", "Cinematic", "Muted", "By sector" };
 static const char *const action_names[] = { "None", "Fire", "Esc", "Bomb", "Weapon", "Pause" };
 static const char *const button_names[] = { "A", "B", "X", "Y", "L1", "R1", "L2", "R2", "L3", "R3", "Start" };
 static const char *const start_names[] = { "Menu" };
+#ifdef __ANDROID__
+static const char *const touch_names[] = { "Auto", "Always", "Off" };
+static const char *const touch_fire_names[] = { "Default", "Aim stick" };
+#endif
 static int dummy_start;
 
 static int share_log;   // Share log picked (Android)
@@ -265,8 +267,6 @@ static void build(void)
 		action("Reset to Default", DO_RESET);
 		action("Back", DO_BACK);
 	}
-	(void)touch_names;
-	(void)touch_fire_names;
 }
 
 // the index of a number row's current value

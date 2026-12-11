@@ -35,5 +35,7 @@ void touch_settings(float scale, float alpha, int mode);
 
 // Render thread, with the GL context current
 void touch_draw(const touch_view *v, int w, int h);
+// The buttons along the top to the Minimal HUD (hud_avoid), NULL for none
+void touch_hud_avoid(const touch_view *v, int h);
 
 #endif

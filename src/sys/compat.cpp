@@ -177,8 +177,19 @@ int sys_power(int n)
 	return powerup == n || (n >= 1 && n <= 4 && sys_cheat(cheat_for[n]));
 }
 
+static int cheated;
+
+int sys_cheated(void)
+{
+	int c = cheated;
+	cheated = 0;
+	return c;
+}
+
 void sys_cheats_frame(void)
 {
+	for (int i = 0; i < CHEAT_COUNT; i++)
+		if (settings.cheat[i] && !demomode) cheated = 1;
 	if (sys_cheat(CHEAT_GOD)) health = difficulty < 2 ? 10 : 6;
 	if (sys_cheat(CHEAT_BOMBS) && bombs < 9) bombs = 9;
 	if (sys_cheat(CHEAT_AMMO))

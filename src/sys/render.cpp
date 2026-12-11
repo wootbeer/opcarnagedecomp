@@ -310,6 +310,7 @@ static const char *compose_src =
 	"uniform float UseGlow;\n"         // 0 off, else its strength (it flickers)
 	"uniform vec3 MainLight;\n"        // Moving shadows: x, y in game pixels, strength
 	"uniform float UseRelief;\n"
+	"uniform float HitFlash;\n"       // how white a sprite just hit goes
 	"varying vec2 v_uv;\n"
 	"float hot(vec2 p) {\n"            // lava and fire: strong reds
 	"	vec3 c = texture2D(Game, p).rgb;\n"
@@ -359,7 +360,6 @@ static const char *compose_src =
 	"		if (MainLight.z > 0.0) {\n"   // shadows thrown away from the strongest light
 	"			vec2 to = g * vec2(320.0, 200.0) - MainLight.xy;\n"
 	"			float d = length(to * 0.01) * 100.0;\n"   // scaled: no overflow even in mediump
-
 	"			float fall = MainLight.z * clamp(1.0 - d / 140.0, 0.0, 1.0);\n"
 	"			if (fall > 0.0 && d > 0.5) {\n"
 	"				vec2 step1 = to / d / vec2(320.0, 200.0);\n"
@@ -382,8 +382,7 @@ static const char *compose_src =
 	"		}\n"
 	"		if (UseLights > 0.0) c.rgb = c.rgb * Ambient + c.rgb * lit + L.rgb * 0.05;\n"
 	"		else c.rgb += c.rgb * lit;\n"
-	"		c.rgb = mix(c.rgb, vec3(1.0), 0.85 * step(0.75, c.a));\n"   // hit flash: only the sprite that was hit
-
+	"		c.rgb = mix(c.rgb, vec3(1.0), HitFlash * step(0.75, c.a));\n"   // only the sprite that was hit
 	"	}\n"
 	"	gl_FragColor = vec4(min(c.rgb, vec3(1.0)), c.a);\n"   // the sprite mask, for bloom
 	"}\n";
@@ -402,7 +401,7 @@ static target layer_decals, layer_lights, composed[2];   // composed: 320x200, a
 static GLuint compose_program;
 static struct compose_uniforms
 {
-	GLint rows, use_decals, use_shadows, use_lights, ambient, use_ao, shimmer, main_light, use_glow, use_relief;
+	GLint rows, use_decals, use_shadows, use_lights, ambient, use_ao, shimmer, main_light, use_glow, use_relief, hit_flash;
 } cu;
 static int decals_clear;
 static GLuint tex_occlusion;   // Ambient occlusion: the walls' soft shade, 320x200
@@ -476,6 +475,7 @@ void render_setup(void)
 		cu.main_light = glGetUniformLocation(p, "MainLight");
 		cu.use_glow = glGetUniformLocation(p, "UseGlow");
 		cu.use_relief = glGetUniformLocation(p, "UseRelief");
+		cu.hit_flash = glGetUniformLocation(p, "HitFlash");
 	}
 	decals_clear = 1;
 	tex_occlusion = make_texture(320, 200);
@@ -785,6 +785,7 @@ static GLuint compose(int wide)
 	float flicker = 0.9f + 0.06f * sinf((float)effects_clock() * 7.3f) + 0.04f * sinf((float)effects_clock() * 17.1f);
 	glUniform1f(u.use_glow, settings.fx_roomglow && glow_ready ? 0.9f * flicker : 0.0f);
 	glUniform1f(u.use_relief, settings.fx_relief ? 1.0f : 0.0f);
+	glUniform1f(u.hit_flash, settings.reduce_flash ? 0.4f : 0.85f);
 	glActiveTexture(GL_TEXTURE4);
 	glBindTexture(GL_TEXTURE_2D, bloom_level[1].tex);
 	glActiveTexture(GL_TEXTURE3);

@@ -10,6 +10,7 @@
 #include "sys.h"
 #include "settings.h"
 #include "draw2d.h"
+#include "hud.h"
 #include <math.h>
 
 enum { C_DPAD, C_FIRE, C_BOMB, C_WEAPON, C_ESC, C_PAUSE, C_MENU, NCONTROLS };
@@ -249,6 +250,18 @@ void touch_snapshot(touch_view *out)
 }
 
 // ---- drawing ---------------------------------------------------------------
+
+void touch_hud_avoid(const touch_view *v, int h)
+{
+	hud_navoid = 0;
+	if (!v || !v->visible) return;
+	for (int i = 0; i < v->count && hud_navoid < 4; i++)
+	{
+		const auto &s = v->shape[i];
+		if (!s.show || s.y - s.hh > h * 0.3f) continue;   // the buttons along the top
+		hud_avoid[hud_navoid++] = { s.x - s.hw, s.y - s.hh, s.x + s.hw, s.y + s.hh };
+	}
+}
 
 void touch_draw(const touch_view *v, int w, int h)
 {

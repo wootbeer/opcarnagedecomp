@@ -66,8 +66,14 @@ Settings
 F10, Select (Back) on a gamepad, or MENU on the touch controls opens the settings. The game waits while they're open.
 - Display: Default (4:3), Stretch or Integer (whole-number scaling)
 - Widescreen: Off, 16:9 or Full. In the rooms the playfield fills the screen and the status line (weapon, ammo, health, power-up) goes on top of it. Menus and other screens stay 4:3. Off by Default
-- HUD: Default or Minimal. Minimal puts health, weapon and ammo, lives, bombs and the power-up small in the top left and the score in the top right, and the playfield fills the picture without the status line
+- HUD: Default or Minimal. Minimal puts health, weapon and ammo, lives, bombs and the power-up small in the top left and the score in the top right, and the playfield fills the picture without the status line. On Android it moves down out from under the touch buttons
 - Full screen (PC)
+- Skip waits: any key, button or tap skips the logos, the intro and screen waits. On by Default
+- Level select: Up and Down pick a level on the password screen, then Enter starts it. On by Default
+- Touch controls: Auto, Always or Off. Off leaves just the MENU button (Android)
+- Touch size and opacity (Android)
+- Touch fire (Android): Default, or Aim stick. With Aim stick the Fire button is a stick: push it any way to aim and fire that way while you move freely with the d-pad. A tap fires straight on
+- Screen rate (Android, on screens that can change): Default lets the phone pick, or pick one of the rates the screen has (60 Hz saves battery on 90 and 120 Hz phones)
 - Sound:
   - Volume, and a level each for Music, Sound effects, Gunfire (your weapons), Explosions and Voices (the announcer and the player's shouts)
   - More channels: 8 voices instead of 4, so explosions and shots don't cut each other off
@@ -77,15 +83,10 @@ F10, Select (Back) on a gamepad, or MENU on the touch controls opens the setting
   - Sound variety: each sound a touch different, a little higher or lower each time, and quieter, duller and with more reverb the further it is from you
   - Heavy impacts: Off, On or Carnage. A kick under every shot and more body on the gun, a low boom under explosions and bombs, thuds on hits, and the music dips on big explosions
   - All off by Default
-- Skip waits: any key, button or tap skips the logos, the intro and screen waits. On by Default
-- Level select: Up and Down pick a level on the password screen, then Enter starts it. On by Default
-- Touch controls: Auto, Always or Off. Off leaves just the MENU button (Android)
-- Touch size and opacity (Android)
-- Touch fire (Android): Default, or Aim stick. With Aim stick the Fire button is a stick: push it any way to aim and fire that way while you move freely with the d-pad. A tap fires straight on
-- About: the version and where the project lives
-- Share log (Android): sends the game's log, to help fix problems on your phone. Also on the app icon's long-press menu, and offered after a crash
-- Cheats: God mode, Unlimited ammo, Unlimited bombs, Always power weapons, Always triple, Always shield, Always killer. All off by Default. They can be on together
-- Screen rate (Android, on screens that can change): Default lets the phone pick, or pick one of the rates the screen has (60 Hz saves battery on 90 and 120 Hz phones)
+- Picture:
+  - Screen filter: Off, LCD, CRT, CRT curved, Scanlines or Smooth (xBR)
+  - Color: Default, Vivid, Warm, Cool, Cinematic, Muted, or By sector (a different look for each sector)
+  - Brightness
 - Effects (all off by Default):
   - Intensity: Normal or Carnage. Carnage makes more particles and longer smoke, shakes and rumbles harder, and holds the game still for a moment when a big enemy dies
   - Screen shake, Rumble, Damage flash
@@ -108,11 +109,7 @@ F10, Select (Back) on a gamepad, or MENU on the touch controls opens the setting
   - Score popups: points float up where enemies die, big flashing gold for bosses
   - Electric crackle: little pixel arcs flicker around plasma shots and the super plasma beam, and along the health bar
   - Lava bubbles, Sparkles (pickups sparkle)
-- Picture:
-  - Screen filter: Off, LCD, CRT, CRT curved, Scanlines or Smooth (xBR)
-  - Color: Default, Vivid, Warm, Cool, Cinematic, Muted, or By sector (a different look for each sector)
-  - Brightness
-- Accessibility: Reduce flashing (softer screen flashes and glows, no damage flash) and Reduce motion (no shake or shockwave rings)
+- Accessibility: Reduce flashing (softer screen flashes, glows and hit flash, no damage flash) and Reduce motion (no shake or shockwave rings)
 - Controls:
   - Right stick: Aim (fire with a button), Aim and fire, or Off. The original had no right stick, so Aim is on by Default
   - Aim directions: 8 (Default) or 16
@@ -121,6 +118,9 @@ F10, Select (Back) on a gamepad, or MENU on the touch controls opens the setting
   - Left and Right stick sensitivity: 50% to 200%, 100% by Default. Higher reacts to a smaller push
   - Mouse aim (PC): aim at the pointer, left button fires, right button drops a bomb. Off by Default
   - Remap Gamepad
+- Cheats: God mode, Unlimited ammo, Unlimited bombs, Always power weapons, Always triple, Always shield, Always killer. All off by Default. They can be on together. A game played with a cheat on doesn't go in the high scores
+- About: the version and where the project lives
+- Share log (Android): sends the game's log, to help fix problems on your phone. Also on the app icon's long-press menu, and offered after a crash
 
 They're saved to opcarnage.ini in the game folder.
 

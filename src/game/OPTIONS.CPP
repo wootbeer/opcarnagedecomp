@@ -1157,7 +1157,7 @@ void startnewgame(void)
 		plasmacounter = 0;
 		if (demomode == 0)
 		{
-			if (flagxx == 0) checkhighscore();
+			if (!sys_cheated() && flagxx == 0) checkhighscore();  // PORT: cheats
 			checkpassword();
 		}
 		copybackground();

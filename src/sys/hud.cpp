@@ -19,6 +19,20 @@ int sys_hud_minimal(void)
 
 static float hs;   // screen pixels per HUD pixel
 
+hud_rect hud_avoid[4];
+int hud_navoid;
+
+// the button the box x0, y0 - x1, y1 is under, or NULL
+static const hud_rect *under(float x0, float y0, float x1, float y1)
+{
+	for (int i = 0; i < hud_navoid; i++)
+	{
+		const hud_rect *r = &hud_avoid[i];
+		if (x0 < r->x1 && x1 > r->x0 && y0 < r->y1 && y1 > r->y0) return r;
+	}
+	return 0;
+}
+
 // A game sprite (width at [0], height at [2], pixels from [4], 0 clear) at
 // x, y in screen pixels; its shadow first, a HUD pixel down and right
 static void sprite(const char *buf, float x, float y)
@@ -55,7 +69,16 @@ void hud_draw_minimal(int x, int y, int vw, int vh, int w, int h)
 	// small, but readable on a phone: about two thirds of a game pixel
 	hs = (float)(int)(vh / 290.0f);
 	if (hs < 1) hs = 1;
-	float m = 4 * hs, left = x + m, top = (y > 0 ? y : 0) + m;
+	float m = 4 * hs, left = x + m, top = (y > 0 ? y : 0) + m, score_top = top;
+	// clear of the touch buttons: down below them on the left, the score in from them on the right
+	for (int i = 0; i < 4; i++)
+		if (const hud_rect *r = under(left, top, left + 108 * hs, top + 50 * hs)) top = r->y1 + m;
+	unsigned long points = (unsigned long)morescore * 10000 + score;
+	int digits = 1;
+	for (unsigned long p = points; p >= 10; p /= 10) digits++;
+	float score_right = x + vw - m;
+	for (int i = 0; i < 4; i++)
+		if (const hud_rect *r = under(score_right - digits * 8 * hs, score_top, score_right, score_top + 9 * hs)) score_right = r->x0 - m;
 	unsigned f = sys_frames_shown;
 	draw2d_begin(w, h);
 
@@ -91,7 +114,7 @@ void hud_draw_minimal(int x, int y, int vw, int vh, int w, int h)
 		sprite(powers[powerup - 1], left, row);
 
 	// the score, without the leading zeros
-	number((unsigned long)morescore * 10000 + score, 0, x + vw - m, top, 1);
+	number(points, 0, score_right, score_top, 1);
 
 	// Electric crackle along the bar: the status line's, moved here (its x 100
 	// and row 192 are the heart's top left)
